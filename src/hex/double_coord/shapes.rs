@@ -78,7 +78,7 @@ fn move_coord_r(
         match dir {
             AxisDR::NE => {
                 coord.h += 1;
-                if coord.h >= h_max {
+                if coord.h / 2 >= h_max {
                     break 'outer;
                 }
                 coord.v += 1;
@@ -88,13 +88,13 @@ fn move_coord_r(
             }
             AxisDR::E => {
                 coord.h += 2;
-                if coord.h >= h_max {
+                if coord.h / 2 >= h_max {
                     break 'outer;
                 }
             }
             AxisDR::SE => {
                 coord.h += 1;
-                if coord.h >= h_max {
+                if coord.h / 2 >= h_max {
                     break 'outer;
                 }
                 if let Some(x) = coord.v.checked_sub(1) {
@@ -150,7 +150,7 @@ fn move_coord_q(
         match dir {
             AxisDQ::N => {
                 coord.v += 2;
-                if coord.v >= v_max {
+                if coord.v / 2 >= v_max {
                     break 'block;
                 }
             }
@@ -160,7 +160,7 @@ fn move_coord_q(
                     break 'block;
                 }
                 coord.v += 1;
-                if coord.v >= v_max {
+                if coord.v / 2 >= v_max {
                     break 'block;
                 }
             }
@@ -201,7 +201,7 @@ fn move_coord_q(
                     break 'block;
                 }
                 coord.v += 1;
-                if coord.v >= v_max {
+                if coord.v / 2 >= v_max {
                     break 'block;
                 }
             }

@@ -227,6 +227,32 @@ where
     }
 }
 
+/// Move for flat-top offset coordinate.
+/// `shifted` is whether the column is shoved (half a hex) to the north,
+/// i.e. `(x + flag)` is odd (`flag` is 0 for odd-q and 1 for even-q).
+#[inline]
+fn move_q(o: Offset, dir: AxisDQ, shifted: bool, vertical: usize) -> Option<(Wx, Offset)> {
+    let y_up = |o: Offset| o.add_y(1).check_y(vertical);
+    Some(match (dir, shifted) {
+        (AxisDQ::N, _) => (Wx::Stay, y_up(o)?),
+        (AxisDQ::S, _) => (Wx::Stay, o.sub_y(1)?),
+        (AxisDQ::NE, true) => (Wx::Inc, y_up(o)?),
+        (AxisDQ::NE, false) | (AxisDQ::SE, true) => (Wx::Inc, o),
+        (AxisDQ::SE, false) => (Wx::Inc, o.sub_y(1)?),
+        (AxisDQ::NW, true) => (Wx::Dec, y_up(o)?),
+        (AxisDQ::NW, false) | (AxisDQ::SW, true) => (Wx::Dec, o),
+        (AxisDQ::SW, false) => (Wx::Dec, o.sub_y(1)?),
+    })
+}
+
+/// Horizontal step of a move.
+#[derive(Clone, Copy)]
+enum Wx {
+    Stay,
+    Inc,
+    Dec,
+}
+
 fn move_coord_q(
     horizontal: usize,
     vertical: usize,
@@ -235,20 +261,17 @@ fn move_coord_q(
     flag: usize,
 ) -> Result<HexOffset, ()> {
     let o = coord.0;
-    match (dir, o.vertical() & 1 != flag) {
-        (AxisDQ::N, _) => o.add_y(1).check_y(vertical),
-        (AxisDQ::S, _) => o.sub_y(1),
-        (AxisDQ::NE, true) | (AxisDQ::NW, false) => o.add_x(1).check_x(horizontal),
-        (AxisDQ::SE, true) | (AxisDQ::SW, false) => o.sub_x(1),
-        (AxisDQ::NE, false) => o.add_y(1).add_x(1).check_x(horizontal),
-        (AxisDQ::SE, false) => o.add_y(1).sub_x(1).and_then(|o| o.check_y(vertical)),
-        (AxisDQ::SW, true) => o.sub_y(1).and_then(|o| o.sub_x(1)),
-        (AxisDQ::NW, true) => o.sub_y(1).and_then(|o| o.add_x(1).check_x(horizontal)),
+    let (wx, o) = move_q(o, dir, o.horizontal() & 1 != flag, vertical).ok_or(())?;
+    match wx {
+        Wx::Stay => Some(o),
+        Wx::Inc => o.add_x(1).check_x(horizontal),
+        Wx::Dec => o.sub_x(1),
     }
     .map(HexOffset)
     .ok_or(())
 }
 
+/// Flat-top hex looped in E-W direction. `horizontal` should be even to make a consistent hex lattice.
 fn move_coord_q_lew(
     horizontal: usize,
     vertical: usize,
@@ -257,34 +280,12 @@ fn move_coord_q_lew(
     flag: usize,
 ) -> Result<HexOffset, ()> {
     let o = coord.0;
-    match (dir, o.vertical() & 1 != flag) {
-        (AxisDQ::N, _) => Some(o.add_x(1).check_x(horizontal).unwrap_or_else(|| o.set_x(0))),
-        (AxisDQ::S, _) => Some(o.sub_x(1).unwrap_or_else(|| o.set_x(horizontal - 1))),
-        (AxisDQ::NE, true) | (AxisDQ::NW, false) => o.add_x(1).check_x(horizontal),
-        (AxisDQ::SE, true) | (AxisDQ::SW, false) => o.sub_x(1),
-        (AxisDQ::NE, false) => o
-            .add_x(1)
-            .check_x(horizontal)
-            .unwrap_or_else(|| o.set_x(0))
-            .add_y(1)
-            .check_y(vertical),
-        (AxisDQ::SE, false) => o
-            .add_x(1)
-            .check_x(horizontal)
-            .unwrap_or_else(|| o.set_x(0))
-            .sub_y(1),
-        (AxisDQ::SW, true) => o
-            .sub_x(1)
-            .unwrap_or_else(|| o.set_x(horizontal - 1))
-            .sub_y(1),
-        (AxisDQ::NW, true) => o
-            .sub_x(1)
-            .unwrap_or_else(|| o.set_x(horizontal - 1))
-            .add_y(1)
-            .check_y(vertical),
-    }
-    .map(HexOffset)
-    .ok_or(())
+    let (wx, o) = move_q(o, dir, o.horizontal() & 1 != flag, vertical).ok_or(())?;
+    Ok(HexOffset(match wx {
+        Wx::Stay => o,
+        Wx::Inc => o.add_x(1).check_x(horizontal).unwrap_or_else(|| o.set_x(0)),
+        Wx::Dec => o.sub_x(1).unwrap_or_else(|| o.set_x(horizontal - 1)),
+    }))
 }
 
 /// Shapes for hex graph with offset-based coordinate.
@@ -375,6 +376,16 @@ where
     ) -> Result<Self::Coordinate, Self::CoordinateMoveError> {
         B::move_coord(self.horizontal(), self.vertical(), coord, dir)
     }
+
+    #[inline]
+    fn move_offset(
+        &self,
+        offset: Offset,
+        dir: &<Self::Axis as Axis>::Direction,
+    ) -> Result<Offset, Self::CoordinateMoveError> {
+        // Coordinate is the offset itself.
+        B::move_coord(self.horizontal(), self.vertical(), HexOffset(offset), dir.clone()).map(|c| c.0)
+    }
 }
 
 impl<B, H, V> Shape for HexOffsetShape<B, LoopEW, H, V>
@@ -427,5 +438,15 @@ where
         dir: <Self::Axis as Axis>::Direction,
     ) -> Result<Self::Coordinate, Self::CoordinateMoveError> {
         B::move_coord_lew(self.horizontal(), self.vertical(), coord, dir)
+    }
+
+    #[inline]
+    fn move_offset(
+        &self,
+        offset: Offset,
+        dir: &<Self::Axis as Axis>::Direction,
+    ) -> Result<Offset, Self::CoordinateMoveError> {
+        // Coordinate is the offset itself.
+        B::move_coord_lew(self.horizontal(), self.vertical(), HexOffset(offset), dir.clone()).map(|c| c.0)
     }
 }

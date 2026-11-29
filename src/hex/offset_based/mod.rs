@@ -47,12 +47,12 @@ mod tests {
 
     #[fixture]
     fn hexgraph_oddr55() -> Hex5x5 {
-        Hex5x5::new_with(HexOffsetShape::default(), |x| (x), |n, d| (n, d))
+        Hex5x5::new_with(HexOffsetShape::default(), |x| x, |n, d| (n, d))
     }
 
     #[fixture]
     fn hexgraph_oddr55_lew() -> Hex5x5Lew {
-        Hex5x5Lew::new_with(HexOffsetShape::default(), |x| (x), |n, d| (n, d))
+        Hex5x5Lew::new_with(HexOffsetShape::default(), |x| x, |n, d| (n, d))
     }
 
     #[rstest]
@@ -104,7 +104,7 @@ mod tests {
         #[case] edge_targets: impl IntoIterator<Item = AxisDR>,
     ) {
         let graph = hexgraph_oddr55;
-        let e = graph.edges(target).map(|e| e.direction().clone());
+        let e = graph.edges(target).map(|e| *e.direction());
         debug_assert!(e.eq(edge_targets));
     }
 
@@ -149,7 +149,7 @@ mod tests {
     fn gen_oddr_di() {
         let graph = DiHexGraphConst::<_, _, OddR, 5, 3>::new_with(
             HexOffsetShape::default(),
-            |x| (x),
+            |x| x,
             |n, d| Some((n, d)),
         );
         for i in 0..graph.node_count() {
@@ -162,7 +162,7 @@ mod tests {
     fn edges_oddr_dir() {
         let graph = DiHexGraphConst::<_, _, OddR, 5, 5>::new_with(
             HexOffsetShape::default(),
-            |x| (x),
+            |x| x,
             |n, d| Some((n, d)),
         );
         assert!(graph

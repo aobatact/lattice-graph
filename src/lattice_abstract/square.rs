@@ -925,11 +925,11 @@ mod tests {
         assert_eq!(sq.node_weight((0, 2).into()), Some(&4));
         assert_eq!(sq.node_weight((0, 3).into()), None);
         assert_eq!(
-            sq.edge_weight(((0, 0).into(), SquareAxis::X).into()),
+            sq.edge_weight(((0, 0).into(), SquareAxis::X)),
             Some(&0)
         );
         assert_eq!(
-            sq.edge_weight(((0, 2).into(), SquareAxis::X).into()),
+            sq.edge_weight(((0, 2).into(), SquareAxis::X)),
             Some(&4)
         );
         assert_eq!(sq.edge_weight(((0, 2).into(), SquareAxis::Y)), None);

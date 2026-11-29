@@ -464,59 +464,51 @@ impl<N, E, S: Shape> GraphProp for LatticeGraph<N, E, S> {
 /// [`VisitMap`] of [`LatticeGraph`].
 #[derive(Debug, Clone, Hash, PartialEq, Eq)]
 pub struct VisMap<S> {
-    v: Vec<FixedBitSet>,
+    v: FixedBitSet,
     s: S,
 }
 
 impl<S: Shape> VisMap<S> {
     pub(crate) fn new(s: S) -> Self {
-        let h = s.horizontal();
-        let v = s.vertical();
-        // Row-major: outer vector for vertical (rows), inner FixedBitSet for horizontal (columns)
-        let vec = (0..v).map(|_| FixedBitSet::with_capacity(h)).collect();
-        Self { v: vec, s }
+        // Indexed by `Shape::offset_to_index`, the same order as the node storage.
+        let v = FixedBitSet::with_capacity(s.node_count());
+        Self { v, s }
+    }
+
+    #[inline(always)]
+    fn index(&self, a: S::Coordinate) -> Option<usize> {
+        let offset = self.s.to_offset(a).ok()?;
+        Some(self.s.offset_to_index(offset))
     }
 }
 
 impl<S: Shape> VisitMap<S::Coordinate> for VisMap<S> {
+    #[inline]
     fn visit(&mut self, a: S::Coordinate) -> bool {
-        self.s
-            .to_offset(a)
-            .ok()
-            .and_then(|offset| {
-                // Row-major: v[vertical][horizontal]
-                self.v
-                    .get_mut(offset.vertical)
-                    .map(|bitset| !bitset.put(offset.horizontal))
-            })
-            .unwrap_or(false)
+        match self.index(a) {
+            Some(i) => !self.v.put(i),
+            None => false,
+        }
     }
 
+    #[inline]
     fn is_visited(&self, a: &S::Coordinate) -> bool {
-        self.s
-            .to_offset(*a)
-            .ok()
-            .and_then(|offset| {
-                // Row-major: v[vertical][horizontal]
-                self.v
-                    .get(offset.vertical)
-                    .map(|bitset| bitset.contains(offset.horizontal))
-            })
-            .unwrap_or(false)
+        match self.index(*a) {
+            Some(i) => self.v.contains(i),
+            None => false,
+        }
     }
 
+    #[inline]
     fn unvisit(&mut self, a: S::Coordinate) -> bool {
-        self.s
-            .to_offset(a)
-            .ok()
-            .and_then(|offset| {
-                // Row-major: v[vertical][horizontal]
-                self.v.get_mut(offset.vertical).map(|bitset| {
-                    bitset.set(offset.horizontal, false);
-                    true
-                })
-            })
-            .unwrap_or(false)
+        match self.index(a) {
+            Some(i) => {
+                let prev = self.v.contains(i);
+                self.v.set(i, false);
+                prev
+            }
+            None => false,
+        }
     }
 }
 
@@ -528,6 +520,8 @@ impl<N, E, S: Shape + Clone> Visitable for LatticeGraph<N, E, S> {
     }
 
     fn reset_map(&self, map: &mut Self::Map) {
-        map.v.iter_mut().for_each(|x| x.clear())
+        map.s = self.s.clone();
+        map.v.clear();
+        map.v.grow(self.s.node_count());
     }
 }

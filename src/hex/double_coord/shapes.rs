@@ -254,7 +254,8 @@ impl<T: DoubleCoordShapeBase, L, const H: usize, const V: usize> Default
     }
 }
 
-impl<B, H, V> Shape for DoubleCoordShape<B, (), H, V, AxisR>
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl<B, H, V> Shape for DoubleCoordShape<B, (), H, V, AxisR>
 where
     B: DoubleCoordShapeBase<Axis = AxisR>,
     H: Clone + Into<usize>,

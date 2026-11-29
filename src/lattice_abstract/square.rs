@@ -254,7 +254,8 @@ fn move_coord<S: Shape>(
     new_offset.map(SquareOffset).ok_or(())
 }
 
-impl Shape for SquareShape {
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl Shape for SquareShape {
     type Axis = SquareAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();
@@ -480,7 +481,8 @@ impl Axis for DirectedSquareAxis {
 
 }
 
-impl Shape for SquareShape<petgraph::Directed> {
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl Shape for SquareShape<petgraph::Directed> {
     type Axis = DirectedSquareAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();
@@ -772,7 +774,8 @@ impl<E> SquareDiagonalShape<E> {
     }
 }
 
-impl Shape for SquareDiagonalShape {
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl Shape for SquareDiagonalShape {
     type Axis = SquareDiagonalAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();
@@ -838,7 +841,8 @@ impl Shape for SquareDiagonalShape {
     }
 }
 
-impl Shape for SquareDiagonalShape<Directed> {
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl Shape for SquareDiagonalShape<Directed> {
     type Axis = DirectedSquareDiagonalAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();

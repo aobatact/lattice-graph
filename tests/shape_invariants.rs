@@ -19,6 +19,7 @@ where
     <S::Axis as Axis>::Direction: Copy,
 {
     let ctx = format!("{:?}", s);
+    lattice_graph::lattice_abstract::shapes::check_shape(&s).unwrap_or_else(|e| panic!("{}: {}", ctx, e));
     // coordinate <-> offset <-> index
     let g = LatticeGraph::<S::Coordinate, String, S>::new_with(
         s.clone(),

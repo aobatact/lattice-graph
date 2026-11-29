@@ -183,7 +183,8 @@ impl<T, L, const H: usize, const V: usize> Default for ConstHexAxialShape<T, L, 
     }
 }
 
-impl<B, H, V, HA> Shape for HexAxialShape<B, (), H, V, HA>
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl<B, H, V, HA> Shape for HexAxialShape<B, (), H, V, HA>
 where
     HA: AxialCoord,
     B: HexAxialShapeBase<HA>,
@@ -279,7 +280,8 @@ where
     }
 }
 
-impl<B, H, V, HA> Shape for HexAxialShape<B, LoopEW, H, V, HA>
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl<B, H, V, HA> Shape for HexAxialShape<B, LoopEW, H, V, HA>
 where
     HA: AxialCoord,
     B: HexAxialShapeBase<HA>,

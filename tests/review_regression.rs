@@ -3,7 +3,7 @@
 use lattice_graph::hex::axial_based;
 use lattice_graph::hex::offset_based;
 use lattice_graph::hex::shapes::*;
-use lattice_graph::lattice_abstract::square::*;
+use lattice_graph::square::*;
 use petgraph::data::DataMap;
 use petgraph::visit::*;
 

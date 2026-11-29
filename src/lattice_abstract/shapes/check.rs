@@ -143,7 +143,7 @@ impl std::error::Error for ShapeCheckError {}
 ///
 /// ```
 /// use lattice_graph::lattice_abstract::shapes::check_shape;
-/// use lattice_graph::lattice_abstract::square::SquareShape;
+/// use lattice_graph::square::SquareShape;
 ///
 /// for (h, v) in [(1, 1), (2, 3), (5, 4)] {
 ///     check_shape(&SquareShape::<petgraph::Undirected>::new(h, v)).unwrap();

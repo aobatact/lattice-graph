@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::hint::black_box;
 
 // Import abstract square implementation
-use lattice_graph::lattice_abstract::square::{SquareOffset, SquareShape, UndirectedSquareGraph};
+use lattice_graph::square::{SquareOffset, SquareShape, UndirectedSquareGraph};
 
 type PetGraph = Graph<f32, i32, Undirected>;
 

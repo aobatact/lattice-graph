@@ -1,6 +1,6 @@
 //! Looped square graphs. Ported from the tests of the removed `square::SquareGraph`.
 
-use lattice_graph::lattice_abstract::square::*;
+use lattice_graph::square::*;
 use petgraph::data::DataMap;
 use petgraph::visit::*;
 

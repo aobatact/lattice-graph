@@ -1,5 +1,5 @@
 use lattice_graph::hex::axial_based::*;
-use lattice_graph::lattice_abstract::square::*;
+use lattice_graph::square::*;
 use petgraph::visit::*;
 use std::cell::Cell;
 use std::rc::Rc;

@@ -2,7 +2,7 @@
 
 use lattice_graph::hex::{axial_based, double_coord, offset_based, shapes::*};
 use lattice_graph::lattice_abstract::shapes::{Axis, AxisDirection, Shape};
-use lattice_graph::lattice_abstract::square::*;
+use lattice_graph::square::*;
 use lattice_graph::lattice_abstract::LatticeGraph;
 use petgraph::data::DataMap;
 use petgraph::visit::*;

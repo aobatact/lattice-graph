@@ -116,16 +116,7 @@ pub unsafe trait Shape: Clone {
         o.horizontal * self.vertical() + o.vertical
     }
 
-    /// Edge count of horizontal. May differ by the axis info.
-    #[deprecated]
-    fn horizontal_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.horizontal()
-    }
     /// Edge count of vertical. May differ by the axis info.
-    #[deprecated]
-    fn vertical_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.vertical()
-    }
     /// Move coordinates to the next coordinate in the direction.
     /// Coordinate should be a valid coordinate and should be checked before using `move_coord`.
     /// This is because the target coordinate might be valid even thought the source coord is invalid,
@@ -416,63 +407,6 @@ where
         Self: Sized,
     {
         A::next_direction(self)
-    }
-}
-
-/// Implementation of [`AxisDirection`] when [`Axis::DIRECTED`] is false.
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
-#[deprecated]
-pub enum Direction<T> {
-    Forward(T),
-    Backward(T),
-}
-
-#[allow(deprecated)]
-impl<T: Axis + std::fmt::Debug> AxisDirection for Direction<T> {
-    fn dir_to_index(&self) -> usize {
-        match self {
-            Direction::Forward(x) => x.to_index(),
-            Direction::Backward(x) => x.to_index() + T::COUNT,
-        }
-    }
-
-    unsafe fn dir_from_index_unchecked(index: usize) -> Self {
-        if index < T::COUNT {
-            Direction::Forward(T::from_index_unchecked(index))
-        } else {
-            Direction::Backward(T::from_index_unchecked(index - T::COUNT))
-        }
-    }
-
-    fn dir_from_index(index: usize) -> Option<Self>
-    where
-        Self: Sized,
-    {
-        if index < T::COUNT {
-            Some(unsafe { Direction::Forward(T::from_index_unchecked(index)) })
-        } else {
-            T::from_index(index - T::COUNT).map(|x| Direction::Backward(x))
-        }
-    }
-
-    fn init() -> Self
-    where
-        Self: Sized,
-    {
-        unsafe { Self::dir_from_index_unchecked(0) }
-    }
-
-    fn next_direction(&self) -> Option<Self>
-    where
-        Self: Sized,
-    {
-        let current_index = self.dir_to_index();
-        let next_index = current_index + 1;
-        if next_index < T::UNDIRECTED_COUNT {
-            Some(unsafe { Self::dir_from_index_unchecked(next_index) })
-        } else {
-            None
-        }
     }
 }
 

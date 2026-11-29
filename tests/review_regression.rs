@@ -134,3 +134,26 @@ fn double_coord_rejects_wrong_parity() {
     assert!(g.node_weight(DoubleCoord::new(1, 0)).is_none());
     assert_eq!(g.neighbors(DoubleCoord::new(1, 0)).count(), 0);
 }
+
+#[test]
+fn double_coord_parity_of_each_base() {
+    use lattice_graph::hex::double_coord::{DoubleCoord, DoubleCoordShape};
+    use lattice_graph::lattice_abstract::shapes::{Offset, Shape};
+    macro_rules! check {
+        ($b:ty, $valid:expr, $invalid:expr) => {{
+            let s = DoubleCoordShape::<$b, (), usize, usize>::new(3, 4);
+            let (valid, invalid): (DoubleCoord, DoubleCoord) = ($valid, $invalid);
+            assert_eq!(s.offset_to_coordinate(Offset::new(0, 0)), valid);
+            assert_eq!(s.to_offset(valid).ok(), Some(Offset::new(0, 0)));
+            assert!(s.to_offset(invalid).is_err());
+            let g = lattice_graph::lattice_abstract::LatticeGraph::<(), (), _>::new(s);
+            assert!(g.node_weight(invalid).is_none());
+            assert_eq!(g.neighbors(invalid).count(), 0);
+        }};
+    }
+    // The first row (R) or column (Q) is shifted for the even shapes.
+    check!(OddR, DoubleCoord::new(0, 0), DoubleCoord::new(1, 0));
+    check!(EvenR, DoubleCoord::new(1, 0), DoubleCoord::new(0, 0));
+    check!(OddQ, DoubleCoord::new(0, 0), DoubleCoord::new(0, 1));
+    check!(EvenQ, DoubleCoord::new(0, 1), DoubleCoord::new(0, 0));
+}

@@ -180,6 +180,9 @@ fn hex_offset_loop_ew() {
 fn hex_double_coord() {
     for (h, v) in sizes() {
         check(DoubleCoordShape::<OddR, (), usize, usize>::new(h, v));
+        check(DoubleCoordShape::<EvenR, (), usize, usize>::new(h, v));
+        check(DoubleCoordShape::<OddQ, (), usize, usize>::new(h, v));
+        check(DoubleCoordShape::<EvenQ, (), usize, usize>::new(h, v));
     }
 }
 
@@ -251,6 +254,18 @@ fn hex_representations_agree() {
         same_layout!(
             HexAxialShape::<OddR, (), usize, usize>::new(h, v),
             DoubleCoordShape::<OddR, (), usize, usize>::new(h, v)
+        );
+        same_layout!(
+            HexAxialShape::<EvenR, (), usize, usize>::new(h, v),
+            DoubleCoordShape::<EvenR, (), usize, usize>::new(h, v)
+        );
+        same_layout!(
+            HexAxialShape::<OddQ, (), usize, usize>::new(h, v),
+            DoubleCoordShape::<OddQ, (), usize, usize>::new(h, v)
+        );
+        same_layout!(
+            HexAxialShape::<EvenQ, (), usize, usize>::new(h, v),
+            DoubleCoordShape::<EvenQ, (), usize, usize>::new(h, v)
         );
         #[cfg(feature = "hex2d")]
         same_layout!(

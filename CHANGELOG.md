@@ -19,6 +19,12 @@
   | `SquareGraph<N, E, Ix, HVLoop>` | `UndirectedSquareGraph<N, E, LoopXY>` |
   | `HorizontalLoop` / `VerticalLoop` | `LoopX` / `LoopY` |
 
+- Changes to `Axis` and `AxisDirection` for custom shapes:
+  - `Axis::foward` is renamed to `Axis::forward`.
+  - `AxisDirection` requires `Debug`.
+  - The deprecated `AxisDirection::is_forward` / `is_backward` are removed. Use `Axis::is_forward_direction`.
+  - `AxisDirection::init` and `next_direction` are added, with default implementations based on `dir_from_index`.
+  - `Axis::reverse_direction` and `Axis::next_direction` are added, with default implementations.
 - Other deprecated items are removed:
   `SquareGraphAbstractx` (use `UndirectedSquareGraph`), `Shape::horizontal_edge_size` / `vertical_edge_size`,
   `lattice_abstract::shapes::Direction<T>`, `hex::shapes::LEW` (use `LoopEW`).

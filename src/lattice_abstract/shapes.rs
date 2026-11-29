@@ -364,14 +364,29 @@ pub trait AxisDirection: Clone + std::fmt::Debug {
     where
         Self: Sized;
     /// Get the initial direction (first direction in iteration order).
+    ///
+    /// The default implementation returns the direction of index 0.
+    /// Override it if the direction can be made more cheaply.
+    #[inline]
     fn init() -> Self
     where
-        Self: Sized;
+        Self: Sized,
+    {
+        Self::dir_from_index(0).expect("`dir_from_index(0)` returned `None`")
+    }
     /// Get the next direction in iteration order.
     /// Returns `None` if this is the last direction.
+    ///
+    /// The default implementation returns the direction of the next index,
+    /// relying on [`dir_from_index`](`AxisDirection::dir_from_index`) to return `None` after the last one.
+    /// Override it if the direction can be made more cheaply.
+    #[inline]
     fn next_direction(&self) -> Option<Self>
     where
-        Self: Sized;
+        Self: Sized,
+    {
+        Self::dir_from_index(self.dir_to_index() + 1)
+    }
 }
 
 /// Implementation for Axis of directed graph.

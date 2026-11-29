@@ -328,23 +328,30 @@ where
         dir: <Self::Axis as Axis>::Direction,
     ) -> Result<Self::Coordinate, Self::CoordinateMoveError> {
         let c = unsafe { B::move_coord_unchecked(coord, dir) };
+        let off = B::CONVERT_OFFSET as isize;
+        let h = self.horizontal() as isize;
+        if B::IS_FLAT_TOP {
+            // Column is `r`. Wrap the column and recompute `q` from the row.
+            // `horizontal` should be even to make a consistent hex lattice.
+            let r = c.r();
+            let y = c.q() + (r + off).div_euclid(2);
+            if (y as usize) >= self.vertical() {
+                return Err(());
+            }
+            let x = r.rem_euclid(h);
+            return Ok(HA::new(x, y - (x + off) / 2));
+        }
         let q = c.q();
         if (q as usize) >= self.vertical() {
             return Err(());
         }
-        let min = -((q + B::CONVERT_OFFSET as isize) / 2);
-        let h = self.horizontal() as isize;
+        // Valid `r` for the row `q` is in `min..min + h`. A move changes `r` at most by 1.
+        let min = -((q + off) / 2);
         let mut r = c.r();
         if r < min {
-            while {
-                r += h;
-                r < min
-            } {}
-        } else {
-            let max = h - min;
-            while r >= max {
-                r -= h;
-            }
+            r += h;
+        } else if r >= min + h {
+            r -= h;
         }
 
         Ok(HA::new(r, q))

@@ -302,14 +302,14 @@ impl RQ for EvenR {
     const IS_FLAT_TOP: bool = false;
 }
 
-/// Odd-top + Even Shape.
+/// Flat-top + Odd Shape.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum OddQ {}
 impl OE for OddQ {
     const IS_EVEN: bool = false;
 }
 impl RQ for OddQ {
-    const IS_FLAT_TOP: bool = false;
+    const IS_FLAT_TOP: bool = true;
 }
 
 /// Flat-top + Even Shape.
@@ -319,7 +319,7 @@ impl OE for EvenQ {
     const IS_EVEN: bool = true;
 }
 impl RQ for EvenQ {
-    const IS_FLAT_TOP: bool = false;
+    const IS_FLAT_TOP: bool = true;
 }
 
 /// Marker to show the graph have loop.

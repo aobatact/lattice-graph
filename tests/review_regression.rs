@@ -131,3 +131,26 @@ fn validate_accepts_valid_loop_ew_shapes() {
     axial_based::HexAxialShape::<OddR, LoopEW>::new(3, 3).validate();
     offset_based::HexOffsetShape::<OddR, LoopEW>::new(3, 3).validate();
 }
+
+#[test]
+fn double_coord_rejects_wrong_parity() {
+    use lattice_graph::hex::double_coord::{DoubleCoord, DoubleCoordShape};
+    use lattice_graph::lattice_abstract::shapes::Shape;
+    let s = DoubleCoordShape::<OddR, (), usize, usize>::new(3, 4);
+    assert!(s.to_offset(DoubleCoord::new(1, 0)).is_err());
+    assert!(s.to_offset(DoubleCoord::new(0, 1)).is_err());
+    assert!(s.to_offset(DoubleCoord::new(0, 0)).is_ok());
+    assert!(s.to_offset(DoubleCoord::new(1, 1)).is_ok());
+    // Every coordinate that converts to an offset is the one the offset converts back to.
+    for h in 0..8 {
+        for v in 0..5 {
+            let c = DoubleCoord::new(h, v);
+            if let Ok(o) = s.to_offset(c) {
+                assert_eq!(s.offset_to_coordinate(o), c);
+            }
+        }
+    }
+    let g = lattice_graph::hex::double_coord::HexGraph::<(), ()>::new(s);
+    assert!(g.node_weight(DoubleCoord::new(1, 0)).is_none());
+    assert_eq!(g.neighbors(DoubleCoord::new(1, 0)).count(), 0);
+}

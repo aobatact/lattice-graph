@@ -5,6 +5,9 @@ use const_generic_wrap::WrapUSIZE;
 use std::marker::PhantomData;
 
 /// Double coordinate based coordinates for hex graph.
+///
+/// A coordinate is valid only when `h` and `v` have the same parity (both even or both odd).
+/// The shape treats the other coordinates as outside of the graph.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DoubleCoord {
     pub(crate) h: usize,
@@ -280,7 +283,9 @@ where
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError> {
         let h = coord.h / 2;
         let v = coord.v;
-        if h < self.horizontal() && v < self.vertical() {
+        // `h` and `v` of a valid coordinate have the same parity.
+        // Without this check, `(1, 0)` and `(0, 0)` would be the same node.
+        if (coord.h ^ coord.v) & 1 == 0 && h < self.horizontal() && v < self.vertical() {
             Ok(Offset::new(h, v))
         } else {
             Err(())

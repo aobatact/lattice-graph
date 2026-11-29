@@ -1,6 +1,7 @@
 name: Release
 
-# Push a tag named after the version in Cargo.toml (e.g. `0.8.0`) to publish it.
+# Push a tag named after the version in Cargo.toml (e.g. `0.8.0`) to publish it,
+# or create a release with such a tag from the GitHub Releases page.
 on:
   push:
     tags:
@@ -69,6 +70,14 @@ jobs:
             found { print }
           ' CHANGELOG.md > notes.md
           test -s notes.md
-      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+      # The release may already exist when it was created from the GitHub Releases page,
+      # which also creates the tag and starts this workflow. Leave it as it is then.
+      - name: Create the GitHub Release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::the release $GITHUB_REF_NAME already exists; leaving it as it is"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
         env:
           GH_TOKEN: ${{ github.token }}

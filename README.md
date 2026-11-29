@@ -18,4 +18,8 @@ This is for developing game, but it can be used for other purposes as well.
 - [ ] (Cubic graph?)
 
 # MSRV
-Needs const generics (rustc >= 1.51) to use `const-generic-wrap` feature to fold ZST shape info.
+Rust 1.81 or later.
+
+When building with an older toolchain than the latest dependencies need,
+use a lock file resolved for the MSRV, e.g. Cargo 1.84 or later picks compatible versions
+when `resolver.incompatible-rust-versions = "fallback"` is set (the default for the 2024 edition).

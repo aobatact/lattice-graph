@@ -1,15 +1,15 @@
 //! Square graph using Abstract Lattice Graph.
-//! Use this for directed graph or square with diagonal direction graph.
+//! Square grid graphs, which can be directed, have diagonal edges, or loop.
 
 use super::*;
 use petgraph::{Directed, Undirected};
 
 /// Undirected Square Graph based on [`LatticeGraph`].
-pub type UndirectedSquareGraph<N, E> = LatticeGraph<N, E, SquareShape>;
-#[deprecated = "use `UndirectedSquareGraph` instead"]
-pub type SquareGraphAbstractx<N, E> = UndirectedSquareGraph<N, E>;
+/// Set `L` to [`LoopX`], [`LoopY`] or [`LoopXY`] to make it loop.
+pub type UndirectedSquareGraph<N, E, L = ()> = LatticeGraph<N, E, SquareShape<Undirected, L>>;
 /// Directed Square Graph based on [`LatticeGraph`].
-pub type DirectedSquareGraph<N, E> = LatticeGraph<N, E, SquareShape<Directed>>;
+/// Set `L` to [`LoopX`], [`LoopY`] or [`LoopXY`] to make it loop.
+pub type DirectedSquareGraph<N, E, L = ()> = LatticeGraph<N, E, SquareShape<Directed, L>>;
 /// Undirected Square Graph with edge to diagonal direction.
 pub type DiagonalSquareGraph<N, E> = LatticeGraph<N, E, SquareDiagonalShape>;
 /// Directed Square Graph with edge to diagonal direction.
@@ -128,15 +128,58 @@ impl From<(usize, usize)> for SquareOffset {
 
 impl Coordinate for SquareOffset {}
 
-#[derive(Debug, Clone, Copy)]
-/// Shape for Square Graph.
-pub struct SquareShape<E = Undirected> {
-    h: usize,
-    v: usize,
-    e: PhantomData<E>,
+/// Marker of how a square graph loops. See [`SquareShape`].
+pub trait SquareLoop {
+    /// Whether the graph loops in the X (horizontal) axis.
+    const LOOP_X: bool;
+    /// Whether the graph loops in the Y (vertical) axis.
+    const LOOP_Y: bool;
 }
 
-impl<E> SquareShape<E> {
+/// The graph doesn't loop.
+impl SquareLoop for () {
+    const LOOP_X: bool = false;
+    const LOOP_Y: bool = false;
+}
+
+/// Marker that the graph loops in the X (horizontal) axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LoopX {}
+impl SquareLoop for LoopX {
+    const LOOP_X: bool = true;
+    const LOOP_Y: bool = false;
+}
+
+/// Marker that the graph loops in the Y (vertical) axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LoopY {}
+impl SquareLoop for LoopY {
+    const LOOP_X: bool = false;
+    const LOOP_Y: bool = true;
+}
+
+/// Marker that the graph loops in both the X and the Y axis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LoopXY {}
+impl SquareLoop for LoopXY {
+    const LOOP_X: bool = true;
+    const LOOP_Y: bool = true;
+}
+
+/// Shape for Square Graph.
+///
+/// `E` is [`Undirected`] or [`Directed`], and `L` is how the graph loops:
+/// `()` (no loop), [`LoopX`], [`LoopY`] or [`LoopXY`].
+/// In a looped axis, the node at the edge is connected to the node at the other edge.
+/// When the size of a looped axis is 1, the node has an edge to itself, and when it is 2,
+/// there are two edges between the nodes.
+pub struct SquareShape<E = Undirected, L = ()> {
+    h: usize,
+    v: usize,
+    e: PhantomData<fn() -> (E, L)>,
+}
+
+impl<E, L> SquareShape<E, L> {
     /// Create a new graph.
     #[inline]
     pub fn new(h: usize, v: usize) -> Self {
@@ -150,32 +193,47 @@ impl<E> SquareShape<E> {
 
 // Implemented manually because deriving them requires `E` (`Directed` / `Undirected`) to implement them.
 macro_rules! impl_shape_traits {
-    ($t:ident) => {
-        impl<E> Default for $t<E> {
+    ($t:ident<$($g:ident),*>) => {
+        impl<$($g),*> Clone for $t<$($g),*> {
+            #[inline]
+            fn clone(&self) -> Self {
+                *self
+            }
+        }
+        impl<$($g),*> Copy for $t<$($g),*> {}
+        impl<$($g),*> core::fmt::Debug for $t<$($g),*> {
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                f.debug_struct(stringify!($t))
+                    .field("h", &self.h)
+                    .field("v", &self.v)
+                    .finish()
+            }
+        }
+        impl<$($g),*> Default for $t<$($g),*> {
             fn default() -> Self {
                 Self::new(0, 0)
             }
         }
-        impl<E> PartialEq for $t<E> {
+        impl<$($g),*> PartialEq for $t<$($g),*> {
             #[inline]
             fn eq(&self, other: &Self) -> bool {
                 self.h == other.h && self.v == other.v
             }
         }
-        impl<E> Eq for $t<E> {}
-        impl<E> PartialOrd for $t<E> {
+        impl<$($g),*> Eq for $t<$($g),*> {}
+        impl<$($g),*> PartialOrd for $t<$($g),*> {
             #[inline]
             fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
                 Some(self.cmp(other))
             }
         }
-        impl<E> Ord for $t<E> {
+        impl<$($g),*> Ord for $t<$($g),*> {
             #[inline]
             fn cmp(&self, other: &Self) -> core::cmp::Ordering {
                 (self.h, self.v).cmp(&(other.h, other.v))
             }
         }
-        impl<E> core::hash::Hash for $t<E> {
+        impl<$($g),*> core::hash::Hash for $t<$($g),*> {
             fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
                 self.h.hash(state);
                 self.v.hash(state);
@@ -183,8 +241,8 @@ macro_rules! impl_shape_traits {
         }
     };
 }
-impl_shape_traits!(SquareShape);
-impl_shape_traits!(SquareDiagonalShape);
+impl_shape_traits!(SquareShape<E, L>);
+impl_shape_traits!(SquareDiagonalShape<E>);
 
 #[inline(always)]
 fn range_check<S: Shape>(s: S, coord: SquareOffset) -> Result<Offset, ()> {
@@ -195,67 +253,123 @@ fn range_check<S: Shape>(s: S, coord: SquareOffset) -> Result<Offset, ()> {
     }
 }
 
+/// Move the offset one step in the direction. Wraps around in the looped axes.
+/// `o` must be inside `h x v`.
 #[inline(always)]
-fn move_coord<S: Shape>(
-    s: S,
-    coord: SquareOffset,
-    dir: DirectedSquareAxis,
-) -> Result<SquareOffset, ()> {
+fn step<L: SquareLoop>(o: Offset, dir: DirectedSquareAxis, h: usize, v: usize) -> Option<Offset> {
     let Offset {
-        horizontal: h,
-        vertical: v,
-    } = coord.0;
-
-    let new_offset = match dir {
+        horizontal: x,
+        vertical: y,
+    } = o;
+    match dir {
         DirectedSquareAxis::X => {
-            let new_h = h + 1;
-            if new_h < s.horizontal() {
-                Some(Offset {
-                    horizontal: new_h,
-                    vertical: v,
-                })
+            if x + 1 < h {
+                Some(Offset::new(x + 1, y))
+            } else if L::LOOP_X {
+                Some(Offset::new(0, y))
             } else {
                 None
             }
         }
         DirectedSquareAxis::Y => {
-            let new_v = v + 1;
-            if new_v < s.vertical() {
-                Some(Offset {
-                    horizontal: h,
-                    vertical: new_v,
-                })
+            if y + 1 < v {
+                Some(Offset::new(x, y + 1))
+            } else if L::LOOP_Y {
+                Some(Offset::new(x, 0))
             } else {
                 None
             }
         }
         DirectedSquareAxis::RX => {
-            if h > 0 {
-                Some(Offset {
-                    horizontal: h - 1,
-                    vertical: v,
-                })
+            if x > 0 {
+                Some(Offset::new(x - 1, y))
+            } else if L::LOOP_X {
+                Some(Offset::new(h - 1, y))
             } else {
                 None
             }
         }
         DirectedSquareAxis::RY => {
-            if v > 0 {
-                Some(Offset {
-                    horizontal: h,
-                    vertical: v - 1,
-                })
+            if y > 0 {
+                Some(Offset::new(x, y - 1))
+            } else if L::LOOP_Y {
+                Some(Offset::new(x, v - 1))
             } else {
                 None
             }
         }
-    };
+    }
+}
 
-    new_offset.map(SquareOffset).ok_or(())
+#[inline(always)]
+fn move_coord<S: Shape, L: SquareLoop>(
+    s: S,
+    coord: SquareOffset,
+    dir: DirectedSquareAxis,
+) -> Result<SquareOffset, ()> {
+    // Without a loop, `step` checks the range of the target and the source doesn't matter,
+    // but with a loop it would wrap an invalid source into the shape.
+    if (L::LOOP_X || L::LOOP_Y) && range_check(&s, coord).is_err() {
+        return Err(());
+    }
+    step::<L>(coord.0, dir, s.horizontal(), s.vertical())
+        .map(SquareOffset)
+        .ok_or(())
+}
+
+/// Move without checking the target.
+///
+/// # Safety
+///
+/// The source and the target must be inside the shape.
+#[inline(always)]
+unsafe fn move_coord_unchecked<L: SquareLoop>(
+    coord: SquareOffset,
+    dir: DirectedSquareAxis,
+    h: usize,
+    v: usize,
+) -> SquareOffset {
+    if L::LOOP_X || L::LOOP_Y {
+        return SquareOffset(
+            step::<L>(coord.0, dir, h, v).unwrap_or_else(|| crate::unreachable_debug_checked()),
+        );
+    }
+    let Offset {
+        horizontal: x,
+        vertical: y,
+    } = coord.0;
+    SquareOffset(match dir {
+        DirectedSquareAxis::X => Offset::new(x + 1, y),
+        DirectedSquareAxis::Y => Offset::new(x, y + 1),
+        DirectedSquareAxis::RX => Offset::new(x - 1, y),
+        DirectedSquareAxis::RY => Offset::new(x, y - 1),
+    })
+}
+
+#[inline(always)]
+fn square_get_direction<S: Shape, L: SquareLoop>(
+    s: S,
+    source: SquareOffset,
+    target: SquareOffset,
+) -> Option<DirectedSquareAxis> {
+    range_check(&s, source).ok()?;
+    range_check(&s, target).ok()?;
+    if !L::LOOP_X && !L::LOOP_Y {
+        return get_direction(source, target);
+    }
+    [
+        DirectedSquareAxis::X,
+        DirectedSquareAxis::Y,
+        DirectedSquareAxis::RX,
+        DirectedSquareAxis::RY,
+    ]
+    .iter()
+    .copied()
+    .find(|&d| step::<L>(source.0, d, s.horizontal(), s.vertical()) == Some(target.0))
 }
 
 // SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
-unsafe impl Shape for SquareShape {
+unsafe impl<L: SquareLoop> Shape for SquareShape<Undirected, L> {
     type Axis = SquareAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();
@@ -286,27 +400,9 @@ unsafe impl Shape for SquareShape {
         self.v
     }
 
-    #[inline]
-    fn horizontal_edge_size(&self, axis: Self::Axis) -> usize {
-        let h = self.horizontal();
-        match axis {
-            SquareAxis::X => h - 1,
-            SquareAxis::Y => h,
-        }
-    }
-
-    #[inline]
-    fn vertical_edge_size(&self, axis: Self::Axis) -> usize {
-        let v = self.vertical();
-        match axis {
-            SquareAxis::X => v,
-            SquareAxis::Y => v - 1,
-        }
-    }
-
     #[inline(always)]
     fn move_coord(&self, coord: SquareOffset, dir: DirectedSquareAxis) -> Result<SquareOffset, ()> {
-        move_coord(self, coord, dir)
+        move_coord::<_, L>(self, coord, dir)
     }
 
     #[inline(always)]
@@ -315,91 +411,17 @@ unsafe impl Shape for SquareShape {
         coord: SquareOffset,
         dir: DirectedSquareAxis,
     ) -> SquareOffset {
-        let Offset {
-            horizontal: h,
-            vertical: v,
-        } = coord.0;
-
-        let new_offset = match dir {
-            DirectedSquareAxis::X => Offset {
-                horizontal: h + 1,
-                vertical: v,
-            },
-            DirectedSquareAxis::Y => Offset {
-                horizontal: h,
-                vertical: v + 1,
-            },
-            DirectedSquareAxis::RX => Offset {
-                horizontal: h - 1,
-                vertical: v,
-            },
-            DirectedSquareAxis::RY => Offset {
-                horizontal: h,
-                vertical: v - 1,
-            },
-        };
-
-        SquareOffset(new_offset)
+        move_coord_unchecked::<L>(coord, dir, self.h, self.v)
     }
 
     #[inline(always)]
     fn move_offset(&self, offset: Offset, dir: &DirectedSquareAxis) -> Result<Offset, ()> {
-        let Offset {
-            horizontal: h,
-            vertical: v,
-        } = offset;
-
-        let new_offset = match *dir {
-            DirectedSquareAxis::X => {
-                let new_h = h + 1;
-                if new_h < self.horizontal() {
-                    Some(Offset {
-                        horizontal: new_h,
-                        vertical: v,
-                    })
-                } else {
-                    None
-                }
-            }
-            DirectedSquareAxis::Y => {
-                let new_v = v + 1;
-                if new_v < self.vertical() {
-                    Some(Offset {
-                        horizontal: h,
-                        vertical: new_v,
-                    })
-                } else {
-                    None
-                }
-            }
-            DirectedSquareAxis::RX => {
-                if h > 0 {
-                    Some(Offset {
-                        horizontal: h - 1,
-                        vertical: v,
-                    })
-                } else {
-                    None
-                }
-            }
-            DirectedSquareAxis::RY => {
-                if v > 0 {
-                    Some(Offset {
-                        horizontal: h,
-                        vertical: v - 1,
-                    })
-                } else {
-                    None
-                }
-            }
-        };
-
-        new_offset.ok_or(())
+        step::<L>(offset, *dir, self.h, self.v).ok_or(())
     }
 
     #[inline(always)]
     fn is_neighbor(&self, a: SquareOffset, b: SquareOffset) -> bool {
-        range_check(self, a).is_ok() && range_check(self, b).is_ok() && is_neighbor(a, b)
+        self.get_direction(a, b).is_some()
     }
 
     #[inline(always)]
@@ -408,9 +430,7 @@ unsafe impl Shape for SquareShape {
         source: SquareOffset,
         target: SquareOffset,
     ) -> Option<DirectedSquareAxis> {
-        range_check(self, source).ok()?;
-        range_check(self, target).ok()?;
-        get_direction(source, target)
+        square_get_direction::<_, L>(self, source, target)
     }
 }
 
@@ -482,7 +502,7 @@ impl Axis for DirectedSquareAxis {
 }
 
 // SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
-unsafe impl Shape for SquareShape<petgraph::Directed> {
+unsafe impl<L: SquareLoop> Shape for SquareShape<Directed, L> {
     type Axis = DirectedSquareAxis;
     type Coordinate = SquareOffset;
     type OffsetConvertError = ();
@@ -503,6 +523,11 @@ unsafe impl Shape for SquareShape<petgraph::Directed> {
         range_check(self, coord)
     }
 
+    #[inline(always)]
+    unsafe fn to_offset_unchecked(&self, coord: Self::Coordinate) -> Offset {
+        coord.0
+    }
+
     #[inline]
     fn offset_to_coordinate(&self, offset: Offset) -> Self::Coordinate {
         SquareOffset(offset)
@@ -514,7 +539,7 @@ unsafe impl Shape for SquareShape<petgraph::Directed> {
         coord: Self::Coordinate,
         dir: DirectedSquareAxis,
     ) -> Result<Self::Coordinate, Self::CoordinateMoveError> {
-        move_coord(self, coord, dir)
+        move_coord::<_, L>(self, coord, dir)
     }
 
     #[inline(always)]
@@ -523,36 +548,17 @@ unsafe impl Shape for SquareShape<petgraph::Directed> {
         coord: Self::Coordinate,
         dir: DirectedSquareAxis,
     ) -> Self::Coordinate {
-        let Offset {
-            horizontal: h,
-            vertical: v,
-        } = coord.0;
+        move_coord_unchecked::<L>(coord, dir, self.h, self.v)
+    }
 
-        let new_offset = match dir {
-            DirectedSquareAxis::X => Offset {
-                horizontal: h + 1,
-                vertical: v,
-            },
-            DirectedSquareAxis::Y => Offset {
-                horizontal: h,
-                vertical: v + 1,
-            },
-            DirectedSquareAxis::RX => Offset {
-                horizontal: h - 1,
-                vertical: v,
-            },
-            DirectedSquareAxis::RY => Offset {
-                horizontal: h,
-                vertical: v - 1,
-            },
-        };
-
-        SquareOffset(new_offset)
+    #[inline(always)]
+    fn move_offset(&self, offset: Offset, dir: &DirectedSquareAxis) -> Result<Offset, ()> {
+        step::<L>(offset, *dir, self.h, self.v).ok_or(())
     }
 
     #[inline(always)]
     fn is_neighbor(&self, a: Self::Coordinate, b: Self::Coordinate) -> bool {
-        range_check(self, a).is_ok() && range_check(self, b).is_ok() && is_neighbor(a, b)
+        self.get_direction(a, b).is_some()
     }
 
     #[inline(always)]
@@ -561,28 +567,8 @@ unsafe impl Shape for SquareShape<petgraph::Directed> {
         source: Self::Coordinate,
         target: Self::Coordinate,
     ) -> Option<DirectedSquareAxis> {
-        range_check(self, source).ok()?;
-        range_check(self, target).ok()?;
-        get_direction(source, target)
+        square_get_direction::<_, L>(self, source, target)
     }
-}
-
-#[inline(always)]
-fn is_neighbor(a: SquareOffset, b: SquareOffset) -> bool {
-    let Offset {
-        horizontal: ah,
-        vertical: av,
-    } = a.0;
-    let Offset {
-        horizontal: bh,
-        vertical: bv,
-    } = b.0;
-
-    let dh = bh as isize - ah as isize;
-    let dv = bv as isize - av as isize;
-
-    // Check if it's exactly one step in a cardinal direction
-    (dh == 0 && dv.abs() == 1) || (dv == 0 && dh.abs() == 1)
 }
 
 #[inline(always)]
@@ -755,11 +741,10 @@ impl Axis for DirectedSquareDiagonalAxis {
 }
 
 /// Shape for lattice graph with Square and Diagonal Edge.
-#[derive(Debug, Clone, Copy)]
 pub struct SquareDiagonalShape<E = Undirected> {
     h: usize,
     v: usize,
-    e: PhantomData<E>,
+    e: PhantomData<fn() -> E>,
 }
 
 impl<E> SquareDiagonalShape<E> {
@@ -940,11 +925,11 @@ mod tests {
         assert_eq!(sq.node_weight((0, 2).into()), Some(&4));
         assert_eq!(sq.node_weight((0, 3).into()), None);
         assert_eq!(
-            sq.edge_weight(((0, 0).into(), SquareAxis::X).into()),
+            sq.edge_weight(((0, 0).into(), SquareAxis::X)),
             Some(&0)
         );
         assert_eq!(
-            sq.edge_weight(((0, 2).into(), SquareAxis::X).into()),
+            sq.edge_weight(((0, 2).into(), SquareAxis::X)),
             Some(&4)
         );
         assert_eq!(sq.edge_weight(((0, 2).into(), SquareAxis::Y)), None);

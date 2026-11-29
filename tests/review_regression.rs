@@ -22,7 +22,7 @@ fn neighbors_of_out_of_graph_node_is_empty() {
     // (3, 0) is just outside, and (2, 0) is inside.
     assert_eq!(g.neighbors((3, 0).into()).count(), 0);
     assert_eq!(g.edges((3, 0).into()).count(), 0);
-    let g = axial_based::HexGraphConst::<(), (), OddR, 3, 3>::new_s();
+    let g = axial_based::HexGraph::<(), (), OddR>::new(axial_based::HexAxialShape::new(3, 3));
     assert_eq!(g.neighbors(axial_based::HexAxial::new(-5, 1)).count(), 0);
 }
 
@@ -92,26 +92,6 @@ fn edge_weight_out_of_graph_is_none() {
     assert!(g.edge_weight(((2, 0).into(), SquareAxis::X)).is_none());
     assert!(g.edge_weight(((5, 5).into(), SquareAxis::X)).is_none());
     assert_eq!(g.edge_weight(((1, 0).into(), SquareAxis::X)), Some(&1));
-}
-
-#[allow(deprecated)]
-#[test]
-fn square_graph_unvisit_returns_previous_state() {
-    use lattice_graph::SquareGraph;
-    let g = SquareGraph::<(), ()>::new(2, 2);
-    let mut m = g.visit_map();
-    let n = g.from_index(0);
-    assert!(!m.unvisit(n));
-    assert!(m.visit(n));
-    assert!(m.unvisit(n));
-    assert!(!m.is_visited(&n));
-}
-
-#[allow(deprecated)]
-#[test]
-#[should_panic(expected = "v must be non zero")]
-fn square_graph_rejects_zero_v() {
-    let _ = lattice_graph::SquareGraph::<(), ()>::new(1, 0);
 }
 
 #[test]

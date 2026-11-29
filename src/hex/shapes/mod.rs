@@ -343,8 +343,6 @@ pub(crate) fn validate_flat_top_loop_ew(horizontal: usize) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LoopEW {}
 impl LoopMarker for LoopEW {}
-#[deprecated(note = "Use LoopEW instead.")]
-pub type LEW = LoopEW;
 
 ///Marker to tell the graph is directed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]

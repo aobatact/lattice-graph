@@ -2,7 +2,6 @@
 //! Use it when you want to define your own lattice graph, or to use the concreate visit iterator structs for traits in [`visit`](`petgraph::visit`).
 
 use fixedbitset::FixedBitSet;
-use ndarray::{Array2, Array3};
 use petgraph::{
     data::{DataMap, DataMapMut},
     visit::{Data, GraphBase, GraphProp, NodeCount, VisitMap, Visitable},
@@ -24,45 +23,100 @@ pub mod square;
 /// It holds the node and edge weight data.
 /// The actural behaviour is dependent on [`Shape`](`shapes::Shape`).
 pub struct LatticeGraph<N, E, S: Shape> {
-    /// Node weights indexed by `(horizontal, vertical)`. Always in standard (row-major) layout.
-    nodes: Array2<N>,
-    /// Edge weights indexed by `(horizontal, vertical, axis)`.
+    /// Node weights in row-major order. See [`Self::node_index`].
+    nodes: Box<[N]>,
+    /// Edge weights in row-major order. See [`Self::edge_index`].
     /// Only the slots whose edge exists (see [`Self::has_edge_at`]) are initialized.
-    edges: Array3<MaybeUninit<E>>,
+    edges: Box<[MaybeUninit<E>]>,
     s: S,
 }
 
+/// Allocates a slice of `len` uninitialized values.
+fn uninit_slice<T>(len: usize) -> Box<[MaybeUninit<T>]> {
+    let mut v = Vec::with_capacity(len);
+    // SAFETY: `MaybeUninit` doesn't need to be initialized, and the capacity is `len`.
+    unsafe { v.set_len(len) };
+    v.into_boxed_slice()
+}
+
+/// `Box::<[MaybeUninit<T>]>::assume_init`, which needs Rust 1.82.
+///
+/// # Safety
+///
+/// Every value in `b` must be initialized.
+unsafe fn assume_init_slice<T>(b: Box<[MaybeUninit<T>]>) -> Box<[T]> {
+    // SAFETY: `MaybeUninit<T>` has the same layout as `T`, and the values are initialized.
+    unsafe { Box::from_raw(Box::into_raw(b) as *mut [T]) }
+}
+
+/// Node and edge slot counts of the shape.
+fn storage_len<S: Shape>(s: &S) -> (usize, usize) {
+    let nodes = s
+        .horizontal()
+        .checked_mul(s.vertical())
+        .expect("the node count overflows `usize`");
+    let edges = nodes
+        .checked_mul(S::Axis::COUNT)
+        .expect("the edge count overflows `usize`");
+    (nodes, edges)
+}
+
 impl<N, E, S: Shape> LatticeGraph<N, E, S> {
-    /// Creates a graph from raw data. This api might change.
+    /// Creates a graph from raw data in row-major order. This api might change.
+    ///
+    /// `nodes[h * vertical + v]` is the weight of the node at the offset `(h, v)`, and
+    /// `edges[(h * vertical + v) * S::Axis::COUNT + axis]` is the weight of the edge
+    /// from that node in the axis.
     /// Edge weights in the slots where no edge exists are dropped.
     ///
-    /// # Safety
+    /// # Panics
     ///
-    /// `nodes` must have the shape `(s.horizontal(), s.vertical())` and
-    /// `edges` must have the shape `(s.horizontal(), s.vertical(), S::Axis::COUNT)`.
+    /// Panics if the length of `nodes` or `edges` doesn't match the shape.
     #[doc(hidden)]
-    pub unsafe fn new_raw(nodes: Array2<N>, edges: Array3<E>, s: S) -> Self {
+    pub fn new_raw(nodes: Vec<N>, edges: Vec<E>, s: S) -> Self {
         s.validate();
-        let dim = (s.horizontal(), s.vertical(), S::Axis::COUNT);
-        assert_eq!(nodes.dim(), (dim.0, dim.1));
-        assert_eq!(edges.dim(), dim);
-        // Keep the node storage in standard (row-major) layout. Some iterators rely on it.
-        let nodes = if nodes.is_standard_layout() {
-            nodes
-        } else {
-            let v: Vec<N> = nodes.into_iter().collect();
-            Array2::from_shape_vec((dim.0, dim.1), v).unwrap_unchecked()
+        let (node_len, edge_len) = storage_len(&s);
+        assert_eq!(nodes.len(), node_len, "the length of `nodes` doesn't match the shape");
+        assert_eq!(edges.len(), edge_len, "the length of `edges` doesn't match the shape");
+        // SAFETY: `MaybeUninit<E>` has the same layout as `E`.
+        let mut edges = unsafe {
+            Box::from_raw(Box::into_raw(edges.into_boxed_slice()) as *mut [MaybeUninit<E>])
         };
-        let edges: Vec<MaybeUninit<E>> = edges.into_iter().map(MaybeUninit::new).collect();
-        let mut edges = Array3::from_shape_vec(dim, edges).unwrap_unchecked();
         if std::mem::needs_drop::<E>() {
-            for ((h, v, j), e) in edges.indexed_iter_mut() {
-                if !Self::has_edge_at(&s, Offset::new(h, v), j) {
-                    e.assume_init_drop();
+            for (i, e) in edges.iter_mut().enumerate() {
+                let (offset, j) = Self::edge_slot(&s, i);
+                if !Self::has_edge_at(&s, offset, j) {
+                    // SAFETY: every slot is initialized, and this one is dropped only here.
+                    unsafe { e.assume_init_drop() };
                 }
             }
         }
-        Self { nodes, edges, s }
+        Self {
+            nodes: nodes.into_boxed_slice(),
+            edges,
+            s,
+        }
+    }
+
+    /// Index of the node at `offset` in the node storage. `offset` must be inside the shape.
+    #[inline(always)]
+    fn node_index(s: &S, offset: Offset) -> usize {
+        offset.horizontal * s.vertical() + offset.vertical
+    }
+
+    /// Index of the edge slot `(offset, axis_index)` in the edge storage.
+    /// `offset` must be inside the shape and `axis_index` must be less than `S::Axis::COUNT`.
+    #[inline(always)]
+    fn edge_index(s: &S, offset: Offset, axis_index: usize) -> usize {
+        Self::node_index(s, offset) * S::Axis::COUNT + axis_index
+    }
+
+    /// Inverse of [`Self::edge_index`].
+    #[inline]
+    fn edge_slot(s: &S, index: usize) -> (Offset, usize) {
+        let node = index / S::Axis::COUNT;
+        let v = s.vertical();
+        (Offset::new(node / v, node % v), index % S::Axis::COUNT)
     }
 
     /// Whether the edge slot `(offset, axis_index)` holds a valid edge.
@@ -76,11 +130,12 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     #[inline]
     fn valid_edges(&self) -> impl Iterator<Item = ((usize, usize, usize), &E)> + '_ {
         let s = &self.s;
-        self.edges
-            .indexed_iter()
-            .filter(move |((h, v, j), _)| Self::has_edge_at(s, Offset::new(*h, *v), *j))
+        self.edges.iter().enumerate().filter_map(move |(i, e)| {
+            let (o, j) = Self::edge_slot(s, i);
             // SAFETY: the slot is valid, so it is initialized.
-            .map(|(i, e)| (i, unsafe { e.assume_init_ref() }))
+            Self::has_edge_at(s, o, j)
+                .then(|| ((o.horizontal, o.vertical, j), unsafe { e.assume_init_ref() }))
+        })
     }
 
     /// Creates a graph with uninitalized node and edge weight data.
@@ -93,10 +148,12 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     /// MaybeUninit-safe operations.
     pub unsafe fn new_uninit(s: S) -> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
         s.validate();
-        let nodes = Array2::uninit((s.horizontal(), s.vertical()));
-        let ac = S::Axis::COUNT;
-        let edges = Array3::<MaybeUninit<E>>::uninit((s.horizontal(), s.vertical(), ac));
-        LatticeGraph { nodes, edges, s }
+        let (node_len, edge_len) = storage_len(&s);
+        LatticeGraph {
+            nodes: uninit_slice(node_len),
+            edges: uninit_slice(edge_len),
+            s,
+        }
     }
 
     /// Creates a graph with node and edge weight data set to [`default`](`Default::default`).
@@ -124,7 +181,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
                 let offset = shapes::Offset::new(h, v);
                 let c = s.offset_to_coordinate(offset);
                 // SAFETY: (h, v) is in bounds.
-                unsafe { nodes.uget_mut((h, v)) }.write(n(c));
+                unsafe { nodes.get_unchecked_mut(Self::node_index(s, offset)) }.write(n(c));
                 for j in 0..S::Axis::COUNT {
                     if !Self::has_edge_at(s, offset, j) {
                         continue;
@@ -132,7 +189,8 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
                     let a = unsafe { <S::Axis as Axis>::from_index_unchecked(j) };
                     let ex = e(c, a);
                     // SAFETY: (h, v, j) is in bounds.
-                    unsafe { edges.uget_mut((h, v, j)) }.write(MaybeUninit::new(ex));
+                    unsafe { edges.get_unchecked_mut(Self::edge_index(s, offset, j)) }
+                        .write(MaybeUninit::new(ex));
                 }
             }
         }
@@ -184,7 +242,7 @@ impl<N, E, S: Shape> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
     # use lattice_graph::hex::axial_based::*;
     # use core::mem::MaybeUninit;
     # use petgraph::data::*;
-    let mut hex = unsafe { HexGraphConst::<f32, (), OddR, 5, 5>::new_uninit_s() };
+    let mut hex = unsafe { HexGraph::<f32, (), OddR>::new_uninit(HexAxialShape::new(5, 5)) };
     for i in 0..5{
         for j in 0..5{
             let offset = Offset::new(i, j);
@@ -206,9 +264,9 @@ impl<N, E, S: Shape> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
     pub unsafe fn assume_init(self) -> LatticeGraph<N, E, S> {
         let md = std::mem::ManuallyDrop::new(self);
         LatticeGraph {
-            nodes: core::ptr::read(&md.nodes).assume_init(),
+            nodes: assume_init_slice(core::ptr::read(&md.nodes)),
             // `MaybeUninit<MaybeUninit<E>>` -> `MaybeUninit<E>`, which is always valid.
-            edges: core::ptr::read(&md.edges).assume_init(),
+            edges: assume_init_slice(core::ptr::read(&md.edges)),
             s: core::ptr::read(&md.s),
         }
     }
@@ -219,8 +277,9 @@ impl<N, E, S: Shape> Drop for LatticeGraph<N, E, S> {
         // Edge storage is `MaybeUninit`, so drop only the valid (initialized) edges here.
         if std::mem::needs_drop::<E>() {
             let s = &self.s;
-            for ((h, v, j), e) in self.edges.indexed_iter_mut() {
-                if Self::has_edge_at(s, Offset::new(h, v), j) {
+            for (i, e) in self.edges.iter_mut().enumerate() {
+                let (offset, j) = Self::edge_slot(s, i);
+                if Self::has_edge_at(s, offset, j) {
                     // SAFETY: the slot is valid, so it is initialized, and it is dropped only once here.
                     unsafe { e.assume_init_drop() };
                 }
@@ -232,10 +291,12 @@ impl<N, E, S: Shape> Drop for LatticeGraph<N, E, S> {
 impl<N: Clone, E: Clone, S: Shape> Clone for LatticeGraph<N, E, S> {
     fn clone(&self) -> Self {
         let s = self.s.clone();
-        let mut edges = Array3::<E>::uninit(self.edges.raw_dim());
+        // A panic while cloning leaks the edges cloned so far, but never drops an uninitialized one.
+        let mut edges = uninit_slice::<E>(self.edges.len());
         for ((h, v, j), e) in self.valid_edges() {
-            // SAFETY: (h, v, j) is in bounds as it comes from the same shaped array.
-            unsafe { edges.uget_mut((h, v, j)) }.write(e.clone());
+            let i = Self::edge_index(&self.s, Offset::new(h, v), j);
+            // SAFETY: the index comes from the same shaped storage.
+            unsafe { edges.get_unchecked_mut(i) }.write(e.clone());
         }
         Self {
             nodes: self.nodes.clone(),
@@ -314,7 +375,7 @@ impl<N, E, S: Shape> DataMap for LatticeGraph<N, E, S> {
     fn node_weight(&self, id: Self::NodeId) -> Option<&Self::NodeWeight> {
         let offset = self.s.to_offset(id).ok()?;
         // SAFETY : offset must be checked in `to_offset`
-        Some(unsafe { self.nodes.uget((offset.horizontal, offset.vertical)) })
+        Some(unsafe { self.nodes.get_unchecked(Self::node_index(&self.s, offset)) })
     }
 
     #[inline(always)]
@@ -330,7 +391,7 @@ impl<N, E, S: Shape> DataMap for LatticeGraph<N, E, S> {
         unsafe {
             Some(
                 self.edges
-                    .uget((offset.horizontal, offset.vertical, ax))
+                    .get_unchecked(Self::edge_index(&self.s, offset, ax))
                     .assume_init_ref(),
             )
         }
@@ -342,7 +403,7 @@ impl<N, E, S: Shape> DataMapMut for LatticeGraph<N, E, S> {
         let offset = self.s.to_offset(id).ok()?;
 
         // SAFETY : offset must be checked in `to_offset`
-        unsafe { Some(self.nodes.uget_mut((offset.horizontal, offset.vertical))) }
+        unsafe { Some(self.nodes.get_unchecked_mut(Self::node_index(&self.s, offset))) }
     }
 
     fn edge_weight_mut(&mut self, id: Self::EdgeId) -> Option<&mut Self::EdgeWeight> {
@@ -355,7 +416,7 @@ impl<N, E, S: Shape> DataMapMut for LatticeGraph<N, E, S> {
         unsafe {
             Some(
                 self.edges
-                    .uget_mut((offset.horizontal, offset.vertical, ax))
+                    .get_unchecked_mut(Self::edge_index(&self.s, offset, ax))
                     .assume_init_mut(),
             )
         }
@@ -380,8 +441,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
         &self,
         offset: Offset,
     ) -> &<LatticeGraph<N, E, S> as Data>::NodeWeight {
-        self.nodes
-            .uget((offset.horizontal, offset.vertical))
+        self.nodes.get_unchecked(Self::node_index(&self.s, offset))
     }
 
     #[doc(hidden)]
@@ -402,7 +462,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
         (offset, ax): (Offset, usize),
     ) -> &<LatticeGraph<N, E, S> as Data>::EdgeWeight {
         self.edges
-            .uget((offset.horizontal, offset.vertical, ax))
+            .get_unchecked(Self::edge_index(&self.s, offset, ax))
             .assume_init_ref()
     }
 
@@ -417,7 +477,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
         if let Ok(target_offset) = self.s.move_offset(source_offset, dir) {
             let node_ref = self
                 .nodes
-                .uget((target_offset.horizontal, target_offset.vertical));
+                .get_unchecked(Self::node_index(&self.s, target_offset));
             Some((node_ref, target_offset))
         } else {
             None
@@ -432,8 +492,8 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     ) -> &mut <LatticeGraph<N, E, S> as Data>::NodeWeight {
         let offset = self.s.to_offset_unchecked(id);
         // SAFETY : offset must be checked in `to_offset`
-        self.nodes
-            .uget_mut((offset.horizontal, offset.vertical))
+        let i = Self::node_index(&self.s, offset);
+        self.nodes.get_unchecked_mut(i)
     }
 
     #[doc(hidden)]
@@ -444,9 +504,8 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     ) -> &mut <LatticeGraph<N, E, S> as Data>::EdgeWeight {
         let offset = self.s.to_offset_unchecked(id.0);
         let ax = id.1.to_index();
-        self.edges
-            .uget_mut((offset.horizontal, offset.vertical, ax))
-            .assume_init_mut()
+        let i = Self::edge_index(&self.s, offset, ax);
+        self.edges.get_unchecked_mut(i).assume_init_mut()
     }
 }
 

@@ -19,7 +19,7 @@ fn edge_references_count_directed_square() {
 
 #[test]
 fn edge_references_count_hex() {
-    let g = HexGraphConst::<(), (), OddR, 5, 5>::new_s();
+    let g = HexGraph::<(), (), OddR>::new(HexAxialShape::new(5, 5));
     let by_nodes: usize = g.node_identifiers().map(|n| g.edges(n).count()).sum();
     assert_eq!(g.edge_references().count() * 2, by_nodes);
 }
@@ -91,23 +91,20 @@ fn empty_vertical() {
 }
 
 #[test]
-fn new_raw_non_standard_layout_and_drop() {
-    use ndarray::{Array2, Array3, ShapeBuilder};
+fn new_raw_layout_and_drop() {
     use petgraph::data::DataMap;
     let c = Rc::new(Cell::new(0));
     {
         let (h, v) = (3, 2);
-        // column-major (non standard) layout
-        let nodes = Array2::from_shape_fn((h, v).f(), |(x, y)| x * 10 + y);
-        let edges = Array3::from_shape_fn((h, v, 2), |_| Counted::new(&c));
+        // row-major: the index of (x, y) is x * v + y
+        let nodes: Vec<usize> = (0..h * v).map(|i| (i / v) * 10 + i % v).collect();
+        let edges: Vec<Counted> = (0..h * v * 2).map(|_| Counted::new(&c)).collect();
         assert_eq!(c.get(), 12);
-        let g = unsafe {
-            lattice_graph::lattice_abstract::LatticeGraph::<usize, Counted, SquareShape>::new_raw(
-                nodes,
-                edges,
-                SquareShape::new(h, v),
-            )
-        };
+        let g = lattice_graph::lattice_abstract::LatticeGraph::<usize, Counted, SquareShape>::new_raw(
+            nodes,
+            edges,
+            SquareShape::new(h, v),
+        );
         // invalid edges (2 for X at the right border, 3 for Y at the top border) are dropped.
         assert_eq!(c.get(), 7);
         let ns: Vec<_> = g.node_references().map(|(_, w)| *w).collect();
@@ -115,4 +112,14 @@ fn new_raw_non_standard_layout_and_drop() {
         assert_eq!(g.node_weight(SquareOffset::from((2, 1))), Some(&21));
     }
     assert_eq!(c.get(), 0);
+}
+
+#[test]
+#[should_panic(expected = "the length of `edges` doesn't match the shape")]
+fn new_raw_rejects_wrong_length() {
+    let _ = lattice_graph::lattice_abstract::LatticeGraph::<(), (), SquareShape>::new_raw(
+        vec![(); 6],
+        vec![(); 11],
+        SquareShape::new(3, 2),
+    );
 }

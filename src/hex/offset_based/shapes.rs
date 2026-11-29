@@ -378,13 +378,7 @@ where
         coord.0
     }
 
-    fn horizontal_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.horizontal()
-    }
 
-    fn vertical_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.vertical()
-    }
 
     fn move_coord(
         &self,
@@ -446,13 +440,7 @@ where
         coord.0
     }
 
-    fn horizontal_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.horizontal()
-    }
 
-    fn vertical_edge_size(&self, _axis: Self::Axis) -> usize {
-        self.vertical()
-    }
 
     fn move_coord(
         &self,

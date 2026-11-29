@@ -110,7 +110,8 @@ impl From<AxisDQ> for hex2d::Direction {
     }
 }
 
-#[cfg(test)]
+// The tests use the const-size graphs.
+#[cfg(all(test, feature = "const-generic-wrap"))]
 mod tests {
     type C = hex2d::Coordinate;
     use super::*;
@@ -121,7 +122,7 @@ mod tests {
 
     #[fixture]
     fn hexgraph_oddr55() -> Hex5x5 {
-        Hex5x5::new_with_s(|x| (x), |n, d| (n, d))
+        Hex5x5::new_with_s(|x| x, |n, d| (n, d))
     }
     #[rstest]
     fn gen_oddr(hexgraph_oddr55: Hex5x5) {

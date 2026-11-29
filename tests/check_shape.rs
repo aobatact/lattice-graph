@@ -116,3 +116,26 @@ fn error_message() {
     assert!(e.to_string().contains("doesn't return to the source"), "{}", e);
     let _: &dyn std::error::Error = &e;
 }
+
+#[test]
+fn axis_direction_default_iteration() {
+    use lattice_graph::lattice_abstract::shapes::AxisDirection;
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    struct Dir(usize);
+    impl AxisDirection for Dir {
+        fn dir_to_index(&self) -> usize {
+            self.0
+        }
+        unsafe fn dir_from_index_unchecked(index: usize) -> Self {
+            Dir(index)
+        }
+        fn dir_from_index(index: usize) -> Option<Self> {
+            (index < 3).then_some(Dir(index))
+        }
+    }
+    let mut v = vec![Dir::init()];
+    while let Some(n) = v.last().unwrap().next_direction() {
+        v.push(n);
+    }
+    assert_eq!(v, [Dir(0), Dir(1), Dir(2)]);
+}

@@ -85,7 +85,7 @@ where
     let factor = if S::Axis::DIRECTED { 1 } else { 2 };
     assert_eq!(er.len() * factor, edge_ends, "{}: edge_references", ctx);
     let (lo, hi) = g.edge_references().size_hint();
-    assert!(lo <= er.len() && hi.is_none_or(|h| er.len() <= h), "{}", ctx);
+    assert!(lo <= er.len() && hi.map_or(true, |h| er.len() <= h), "{}", ctx);
     for e in &er {
         assert_eq!(g.edge_weight(e.id()), Some(e.weight()), "{}", ctx);
     }
@@ -117,6 +117,12 @@ fn square() {
     for (h, v) in sizes() {
         check(SquareShape::<petgraph::Undirected>::new(h, v));
         check(SquareShape::<petgraph::Directed>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopX>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopY>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopXY>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopX>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopY>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopXY>::new(h, v));
         check(SquareDiagonalShape::<petgraph::Undirected>::new(h, v));
         check(SquareDiagonalShape::<petgraph::Directed>::new(h, v));
     }
@@ -245,6 +251,7 @@ fn hex_representations_agree() {
             HexAxialShape::<OddR, (), usize, usize>::new(h, v),
             DoubleCoordShape::<OddR, (), usize, usize>::new(h, v)
         );
+        #[cfg(feature = "hex2d")]
         same_layout!(
             HexAxialShape::<OddR, (), usize, usize>::new(h, v),
             lattice_graph::hex::hex2d::HexShape::<OddR, (), i32, usize, usize>::new(h, v)

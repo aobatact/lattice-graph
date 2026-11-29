@@ -18,12 +18,6 @@ Use [`hex2d`](`hex2d`) as a
 See [`hex::hex2d`] for details.
 */
 
-pub use ndarray::{Array2, ArrayView2, ArrayViewMut2};
-#[deprecated]
-pub mod square;
-#[deprecated]
-#[allow(deprecated)]
-pub use square::SquareGraph;
 pub mod hex;
 pub mod lattice_abstract;
 

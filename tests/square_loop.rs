@@ -93,16 +93,27 @@ fn is_adjacent_across_the_loop() {
 }
 
 #[test]
-fn edge_count() {
+fn edge_count_with_loops() {
     // Every node has an X edge and a Y edge.
     let g = UndirectedSquareGraph::<(), (), LoopXY>::new(SquareShape::new(4, 3));
     assert_eq!(g.edge_references().count(), 4 * 3 * 2);
+    assert_eq!(g.edge_count(), 4 * 3 * 2);
     let g = DirectedSquareGraph::<(), (), LoopXY>::new(SquareShape::new(4, 3));
     assert_eq!(g.edge_references().count(), 4 * 3 * 4);
+    assert_eq!(g.edge_count(), 4 * 3 * 4);
 }
 
 #[test]
 fn size_one_loop_is_self_loop() {
     let g = UndirectedSquareGraph::<(), (), LoopX>::new(SquareShape::new(1, 2));
     assert!(g.neighbors((0, 0).into()).any(|c| c == (0, 0)));
+}
+
+#[test]
+fn edge_count_per_loop() {
+    // 4x3: 3 * 3 edges along X and 4 * 2 along Y, plus one per row / column for each loop.
+    assert_eq!(weights::<()>().edge_count(), 17);
+    assert_eq!(weights::<LoopX>().edge_count(), 20);
+    assert_eq!(weights::<LoopY>().edge_count(), 21);
+    assert_eq!(weights::<LoopXY>().edge_count(), 24);
 }

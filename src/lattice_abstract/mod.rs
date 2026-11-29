@@ -4,7 +4,7 @@
 use fixedbitset::FixedBitSet;
 use petgraph::{
     data::{DataMap, DataMapMut},
-    visit::{Data, GraphBase, GraphProp, NodeCount, VisitMap, Visitable},
+    visit::{Data, EdgeCount, GraphBase, GraphProp, NodeCount, VisitMap, Visitable},
     EdgeType,
 };
 use std::{marker::PhantomData, mem::MaybeUninit};
@@ -526,6 +526,23 @@ impl<A: Axis> EdgeType for EdgeTypeWrap<A> {
 
 impl<N, E, S: Shape> GraphProp for LatticeGraph<N, E, S> {
     type EdgeType = EdgeTypeWrap<S::Axis>;
+}
+
+/// Counts the edges by checking every edge slot, so it takes time proportional to
+/// the node count times [`Axis::COUNT`].
+impl<N, E, S: Shape> EdgeCount for LatticeGraph<N, E, S> {
+    fn edge_count(&self) -> usize {
+        let s = &self.s;
+        let (h, v) = (s.horizontal(), s.vertical());
+        (0..h)
+            .flat_map(|oh| (0..v).map(move |ov| Offset::new(oh, ov)))
+            .map(|o| {
+                (0..S::Axis::COUNT)
+                    .filter(|&j| Self::has_edge_at(s, o, j))
+                    .count()
+            })
+            .sum()
+    }
 }
 
 /// [`VisitMap`] of [`LatticeGraph`].

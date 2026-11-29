@@ -84,6 +84,7 @@ where
     let er: Vec<_> = g.edge_references().collect();
     let factor = if S::Axis::DIRECTED { 1 } else { 2 };
     assert_eq!(er.len() * factor, edge_ends, "{}: edge_references", ctx);
+    assert_eq!(g.edge_count(), er.len(), "{}: edge_count", ctx);
     let (lo, hi) = g.edge_references().size_hint();
     assert!(lo <= er.len() && hi.map_or(true, |h| er.len() <= h), "{}", ctx);
     for e in &er {

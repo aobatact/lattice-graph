@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- `LatticeGraph` implements `petgraph::visit::EdgeCount`.
+
 ### Changed
 
 - The square graphs moved from `lattice_abstract::square` to `square`

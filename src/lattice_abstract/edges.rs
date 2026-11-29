@@ -224,9 +224,12 @@ where
                 let target = self.graph.s.offset_to_coordinate(target_offset);
 
                 let st = d.dir_to_index();
+                // Use `target_offset` directly instead of converting `target` back to an offset.
+                // The round trip relies on the coordinate type (e.g. a user `hex2d::Integer`)
+                // converting back exactly, and the result is used for unchecked indexing.
                 let (nx, ne) = unsafe {
                     self.directed
-                        .get_raw_id::<S>(&d, self.offset, self.graph.s.to_offset_unchecked(target), st)
+                        .get_raw_id::<S>(&d, self.offset, target_offset, st)
                 };
                 let e = unsafe { self.graph.edge_weight_unchecked_raw((nx, ne)) };
                 // `direction` is always from `source_id` to `target_id`.

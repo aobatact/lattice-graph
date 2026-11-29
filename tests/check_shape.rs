@@ -4,7 +4,7 @@
 //! and never used to build a `LatticeGraph`.
 
 use lattice_graph::lattice_abstract::shapes::{check_shape, Offset, Shape, ShapeCheckError};
-use lattice_graph::lattice_abstract::square::*;
+use lattice_graph::square::*;
 use std::cell::Cell;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

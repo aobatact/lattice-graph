@@ -1,7 +1,8 @@
 //! Square graph using Abstract Lattice Graph.
 //! Square grid graphs, which can be directed, have diagonal edges, or loop.
 
-use super::*;
+use crate::lattice_abstract::*;
+use std::marker::PhantomData;
 use petgraph::{Directed, Undirected};
 
 /// Undirected Square Graph based on [`LatticeGraph`].
@@ -896,6 +897,7 @@ unsafe impl Shape for SquareDiagonalShape<Directed> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use petgraph::data::DataMap;
     use petgraph::visit::*;
 
     type SquareGraph<N, E> = super::UndirectedSquareGraph<N, E>;
@@ -914,8 +916,8 @@ mod tests {
              }),
              _d| (x + 2 * y) as i32,
         );
-        assert_eq!(sq.s.horizontal(), 4);
-        assert_eq!(sq.s.vertical(), 3);
+        assert_eq!(sq.shape().horizontal(), 4);
+        assert_eq!(sq.shape().vertical(), 3);
         assert_eq!(sq.node_weight((0, 0).into()), Some(&0));
         assert_eq!(sq.node_weight((0, 1).into()), Some(&2));
         assert_eq!(sq.node_weight((1, 0).into()), Some(&1));

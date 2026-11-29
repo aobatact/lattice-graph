@@ -20,6 +20,7 @@ See [`hex::hex2d`] for details.
 
 pub mod hex;
 pub mod lattice_abstract;
+pub mod square;
 
 #[inline(always)]
 pub(crate) unsafe fn unreachable_debug_checked<T>() -> T {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The square graphs moved from `lattice_abstract::square` to `square`
+  (e.g. `lattice_graph::square::UndirectedSquareGraph`).
+  `lattice_abstract::square` still re-exports them, but is deprecated and will be removed in a future version.
+
 ## 0.8.0
 
 ### Breaking changes

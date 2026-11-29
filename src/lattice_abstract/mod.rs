@@ -17,7 +17,12 @@ mod nodes;
 pub use nodes::*;
 pub mod shapes;
 pub(crate) use shapes::*;
-pub mod square;
+/// Moved to [`crate::square`].
+#[deprecated(since = "0.8.1", note = "moved to `lattice_graph::square`")]
+pub mod square {
+    #[doc(no_inline)]
+    pub use crate::square::*;
+}
 
 /// Abstract Lattice Graph.
 /// It holds the node and edge weight data.

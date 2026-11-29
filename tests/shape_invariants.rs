@@ -117,6 +117,12 @@ fn square() {
     for (h, v) in sizes() {
         check(SquareShape::<petgraph::Undirected>::new(h, v));
         check(SquareShape::<petgraph::Directed>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopX>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopY>::new(h, v));
+        check(SquareShape::<petgraph::Undirected, LoopXY>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopX>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopY>::new(h, v));
+        check(SquareShape::<petgraph::Directed, LoopXY>::new(h, v));
         check(SquareDiagonalShape::<petgraph::Undirected>::new(h, v));
         check(SquareDiagonalShape::<petgraph::Directed>::new(h, v));
     }

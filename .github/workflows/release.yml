@@ -16,6 +16,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # to check the history of main
+      - name: Check that the tagged commit is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::the tag $GITHUB_REF_NAME points to a commit that is not on main"
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@stable
       - name: Check that the tag matches the version in Cargo.toml
         run: |

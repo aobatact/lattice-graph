@@ -307,6 +307,9 @@ where
     }
 
     fn is_neighbor(&self, a: Self::Coordinate, b: Self::Coordinate) -> bool {
+        if self.to_offset(a).is_err() || self.to_offset(b).is_err() {
+            return false;
+        }
         let dif_v = a.v.abs_diff(b.v);
         if dif_v > 1 {
             return false;

@@ -15,33 +15,32 @@ use super::{
     axial_based::{shapes::AxialCoord, HexAxialShape},
     shapes::{AxisDQ, AxisDR, OddR},
 };
-use crate::{
-    lattice_abstract::{shapes::Axis, LatticeGraph},
-    unreachable_debug_checked,
-};
+use crate::lattice_abstract::{shapes::Axis, LatticeGraph};
 #[cfg(feature = "const-generic-wrap")]
 use const_generic_wrap::WrapUSIZE;
 use hex2d::Integer;
 
 impl<I: Integer> crate::lattice_abstract::shapes::Coordinate for hex2d::Coordinate<I> {}
+// Conversions panic instead of causing UB when the value doesn't fit in `I` or `isize`.
+// This can happen from safe code, e.g. a graph wider than `I::MAX`.
 impl<I: Integer> AxialCoord for hex2d::Coordinate<I> {
     fn new(r: isize, q: isize) -> Self {
         Self::new(
-            I::from_isize(r).unwrap_or_else(|| unsafe { unreachable_debug_checked() }),
-            I::from_isize(q).unwrap_or_else(|| unsafe { unreachable_debug_checked() }),
+            I::from_isize(r).expect("coordinate `r` doesn't fit in the integer type"),
+            I::from_isize(q).expect("coordinate `q` doesn't fit in the integer type"),
         )
     }
 
     fn r(&self) -> isize {
         self.x
             .to_isize()
-            .unwrap_or_else(|| unsafe { unreachable_debug_checked() })
+            .expect("coordinate `r` doesn't fit in `isize`")
     }
 
     fn q(&self) -> isize {
         self.y
             .to_isize()
-            .unwrap_or_else(|| unsafe { unreachable_debug_checked() })
+            .expect("coordinate `q` doesn't fit in `isize`")
     }
 }
 
@@ -56,6 +55,7 @@ pub type HexGraph<N, E, B = OddR, L = (), I = i32, H = usize, V = usize> =
 /// Shape for [`Coordinate`](`hex2d::Coordinate`) as ZST.
 pub type HexShapeConst<B, L, I, const H: usize, const V: usize> =
     HexShape<B, L, I, WrapUSIZE<H>, WrapUSIZE<V>>;
+#[cfg(feature = "const-generic-wrap")]
 impl<B, L, I: hex2d::Integer, const H: usize, const V: usize> Default
     for HexShapeConst<B, L, I, H, V>
 {

@@ -8,7 +8,9 @@ Though, this might be costly for moving the coordinate ([`move_coord`](`crate::l
 use super::shapes::{DirectedMarker, LoopEW};
 use crate::lattice_abstract::LatticeGraph;
 mod shapes;
-pub use shapes::{ConstHexOffsetShape, HexOffset, HexOffsetShape};
+#[cfg(feature = "const-generic-wrap")]
+pub use shapes::ConstHexOffsetShape;
+pub use shapes::{HexOffset, HexOffsetShape};
 
 ///Hex Graph with offset based coordinates.
 pub type HexGraph<N, E, B, H = usize, V = usize> = LatticeGraph<N, E, HexOffsetShape<B, (), H, V>>;

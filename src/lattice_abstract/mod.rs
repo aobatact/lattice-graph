@@ -1,7 +1,6 @@
 //! Module for Abstract 2D Lattice Graph. It is used inside by other lattice graph in other modules like [`hex`](`crate::hex`).
 //! Use it when you want to define your own lattice graph, or to use the concreate visit iterator structs for traits in [`visit`](`petgraph::visit`).
 
-use crate::unreachable_debug_checked;
 use fixedbitset::FixedBitSet;
 use ndarray::{Array2, Array3};
 use petgraph::{
@@ -43,6 +42,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     /// `edges` must have the shape `(s.horizontal(), s.vertical(), S::Axis::COUNT)`.
     #[doc(hidden)]
     pub unsafe fn new_raw(nodes: Array2<N>, edges: Array3<E>, s: S) -> Self {
+        s.validate();
         let dim = (s.horizontal(), s.vertical(), S::Axis::COUNT);
         assert_eq!(nodes.dim(), (dim.0, dim.1));
         assert_eq!(edges.dim(), dim);
@@ -92,6 +92,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     /// all nodes and edges before calling `assume_init`, or use the graph only with
     /// MaybeUninit-safe operations.
     pub unsafe fn new_uninit(s: S) -> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
+        s.validate();
         let nodes = Array2::uninit((s.horizontal(), s.vertical()));
         let ac = S::Axis::COUNT;
         let edges = Array3::<MaybeUninit<E>>::uninit((s.horizontal(), s.vertical(), ac));
@@ -321,10 +322,11 @@ impl<N, E, S: Shape> DataMap for LatticeGraph<N, E, S> {
         let offset = self.s.to_offset(id.0).ok()?;
         let ax = id.1.to_index();
 
-        if self.s.move_coord(id.0, id.1.forward()).is_err() {
+        // Must use the same check as the initialization of edges.
+        if !Self::has_edge_at(&self.s, offset, ax) {
             return None;
         }
-        // SAFETY : offset must be checked in `to_offset` and `move_coord`
+        // SAFETY : offset is checked in `to_offset`, and the edge slot is initialized when `has_edge_at` is true.
         unsafe {
             Some(
                 self.edges
@@ -346,7 +348,8 @@ impl<N, E, S: Shape> DataMapMut for LatticeGraph<N, E, S> {
     fn edge_weight_mut(&mut self, id: Self::EdgeId) -> Option<&mut Self::EdgeWeight> {
         let offset = self.s.to_offset(id.0).ok()?;
         let ax = id.1.to_index();
-        if self.s.move_coord(id.0, id.1.forward()).is_err() {
+        // Must use the same check as the initialization of edges.
+        if !Self::has_edge_at(&self.s, offset, ax) {
             return None;
         }
         unsafe {

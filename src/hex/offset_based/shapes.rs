@@ -42,6 +42,9 @@ pub trait HexOffsetShapeBase: Clone {
 
 /// Defines wheter the hex graph, which is looped in E-W Direction, is `flat-top` or `point-top` and is odd or even.
 pub trait HexOffsetShapeBaseLoopEW: HexOffsetShapeBase {
+    /// Check the size of the shape. See [`Shape::validate`].
+    #[inline]
+    fn validate_lew(_horizontal: usize, _vertical: usize) {}
     fn move_coord_lew(
         horizontal: usize,
         vertical: usize,
@@ -175,6 +178,10 @@ impl HexOffsetShapeBase for OddQ {
 }
 
 impl HexOffsetShapeBaseLoopEW for OddQ {
+    fn validate_lew(horizontal: usize, _vertical: usize) {
+        crate::hex::shapes::validate_flat_top_loop_ew(horizontal);
+    }
+
     fn move_coord_lew(
         horizontal: usize,
         vertical: usize,
@@ -199,6 +206,10 @@ impl HexOffsetShapeBase for EvenQ {
 }
 
 impl HexOffsetShapeBaseLoopEW for EvenQ {
+    fn validate_lew(horizontal: usize, _vertical: usize) {
+        crate::hex::shapes::validate_flat_top_loop_ew(horizontal);
+    }
+
     fn move_coord_lew(
         horizontal: usize,
         vertical: usize,
@@ -271,7 +282,11 @@ fn move_coord_q(
     .ok_or(())
 }
 
-/// Flat-top hex looped in E-W direction. `horizontal` should be even to make a consistent hex lattice.
+/// Flat-top hex looped in E-W direction.
+///
+/// # Panics
+///
+/// `horizontal` must be even. It is checked in [`HexOffsetShapeBaseLoopEW::validate_lew`].
 fn move_coord_q_lew(
     horizontal: usize,
     vertical: usize,
@@ -279,6 +294,7 @@ fn move_coord_q_lew(
     dir: AxisDQ,
     flag: usize,
 ) -> Result<HexOffset, ()> {
+    debug_assert!(horizontal & 1 == 0);
     let o = coord.0;
     let (wx, o) = move_q(o, dir, o.horizontal() & 1 != flag, vertical).ok_or(())?;
     Ok(HexOffset(match wx {
@@ -405,6 +421,10 @@ where
 
     fn vertical(&self) -> usize {
         self.v.into()
+    }
+
+    fn validate(&self) {
+        B::validate_lew(self.horizontal(), self.vertical());
     }
 
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError> {

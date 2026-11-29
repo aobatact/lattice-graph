@@ -7,6 +7,20 @@ use crate::unreachable_debug_checked;
 
 /// Shape of the 2d lattice.
 /// It decides the behavior of the coordinate.
+///
+/// # Consistency
+///
+/// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) relies on the methods of this trait
+/// agreeing with each other. An implementation must keep the following:
+///
+/// * [`to_offset`](`Shape::to_offset`) returns `Ok` only for offsets inside
+///   `horizontal() x vertical()`, and [`offset_to_coordinate`](`Shape::offset_to_coordinate`) is its inverse.
+/// * [`move_offset`](`Shape::move_offset`) agrees with [`move_coord`](`Shape::move_coord`),
+///   and returns only offsets inside the shape.
+/// * Moves are symmetric: if moving `a` in a direction gives `b`,
+///   moving `b` in the reversed direction gives `a`.
+///
+/// Breaking these can make the graph read uninitialized edge weights.
 pub trait Shape: Clone {
     /// Axis of the lattice.
     type Axis: Axis;
@@ -28,6 +42,16 @@ pub trait Shape: Clone {
     fn node_count(&self) -> usize {
         self.horizontal() * self.vertical()
     }
+    /// Check the parameters of the shape, such as its size.
+    /// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) calls this once when it is created,
+    /// so a shape that can't satisfy the rules in [Consistency](`Shape#consistency`) should panic here.
+    /// The default implementation does nothing.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the shape can't build a consistent lattice.
+    #[inline]
+    fn validate(&self) {}
     /// Convert coordinate to `Offset`.
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError>;
     /// Convert coordinate to Offset without a check.
@@ -97,8 +121,11 @@ pub trait Shape: Clone {
     ) -> Result<Offset, Self::CoordinateMoveError> {
         let coord = self.offset_to_coordinate(offset);
         let moved = self.move_coord(coord, dir.clone())?;
-        self.to_offset(moved)
-            .map_err(|_| unsafe { unreachable_debug_checked() })
+        // `move_coord` succeeded, so `moved` must be inside the shape.
+        // An inconsistent `Shape` implementation panics here instead of causing UB.
+        Ok(self
+            .to_offset(moved)
+            .expect("`move_coord` returned a coordinate outside of the shape"))
     }
     /// Move coordinates to the next coordinate in the direction.
     /// Caller should be sure that the source and the target coord is valid coord.
@@ -128,6 +155,8 @@ pub trait Shape: Clone {
     ) -> Option<<Self::Axis as Axis>::Direction> {
         let a = source;
         let b = target;
+        // `move_coord` only validates the target, so the source must be checked here.
+        self.to_offset(a).ok()?;
         for i in 0..<Self::Axis as Axis>::UNDIRECTED_COUNT {
             let d = unsafe { <Self::Axis as Axis>::Direction::dir_from_index_unchecked(i) };
             let c = self.move_coord(a, d.clone());
@@ -165,6 +194,10 @@ impl<S: Shape> Shape for &S {
 
     fn vertical(&self) -> usize {
         (*self).vertical()
+    }
+
+    fn validate(&self) {
+        (*self).validate()
     }
 
     fn move_coord(

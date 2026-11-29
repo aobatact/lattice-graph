@@ -186,6 +186,19 @@ fn hex_double_coord() {
     }
 }
 
+#[test]
+fn hex_mirror() {
+    use lattice_graph::hex::mirror::{MirrorQ, MirrorR, MirrorShape};
+    for (h, v) in sizes() {
+        if v % 2 == 0 {
+            check(MirrorShape::<MirrorR>::new(h, v));
+        }
+        if h % 2 == 0 {
+            check(MirrorShape::<MirrorQ>::new(h, v));
+        }
+    }
+}
+
 use axial_based::HexAxialShape;
 use double_coord::DoubleCoordShape;
 use offset_based::HexOffsetShape;

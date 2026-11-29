@@ -13,6 +13,7 @@ This is for developing game, but it can be used for other purposes as well.
 - [x] Square grid graph.
   - [x] Loop support for square grid.
 - [x] Hex grid graph.
+  - [x] Mirrored hex grid (the left and right sides look the same).
 - [ ] Hierarchical graph structure.
 - [ ] (Virtual graph?)
 - [ ] (Cubic graph?)

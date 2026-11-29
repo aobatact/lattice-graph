@@ -273,6 +273,17 @@ pub trait Axis: Copy + PartialEq {
     /// Convert from direction.
     fn from_direction(dir: Self::Direction) -> Self;
 
+    /// Reverse the direction.
+    #[inline]
+    fn reverse_direction(dir: &Self::Direction) -> Self::Direction {
+        let a = Self::from_direction(dir.clone());
+        if Self::is_forward_direction(dir) {
+            a.backward()
+        } else {
+            a.forward()
+        }
+    }
+
     #[inline]
     fn next_direction(dir: &Self::Direction) -> Option<Self::Direction>
     where

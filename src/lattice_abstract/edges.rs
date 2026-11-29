@@ -58,7 +58,13 @@ where
     }
 
     fn id(&self) -> Self::EdgeId {
-        (self.source_id, A::from_direction(self.direction))
+        // The edge is stored at the node from which the direction is forward.
+        let node = if A::is_forward_direction(&self.direction) {
+            self.source_id
+        } else {
+            self.target_id
+        };
+        (node, A::from_direction(self.direction))
     }
 }
 
@@ -87,19 +93,15 @@ pub trait DtMarker {
     #[inline]
     unsafe fn get_raw_id<S: Shape>(
         &self,
-        s: &S,
         d: &<<S as Shape>::Axis as Axis>::Direction,
         source: Offset,
-        target: <S as Shape>::Coordinate,
+        target: Offset,
         st: usize,
     ) -> (Offset, usize) {
         if <S as Shape>::Axis::is_forward_direction(d) {
             (source, st)
         } else {
-            (
-                s.to_offset_unchecked(target),
-                st - <S as Shape>::Axis::COUNT,
-            )
+            (target, st - <S as Shape>::Axis::COUNT)
         }
     }
     #[inline(always)]
@@ -121,10 +123,9 @@ impl DtMarker for petgraph::Direction {
 
     unsafe fn get_raw_id<S: Shape>(
         &self,
-        s: &S,
         d: &<<S as Shape>::Axis as Axis>::Direction,
         source: Offset,
-        target: <S as Shape>::Coordinate,
+        target: Offset,
         st: usize,
     ) -> (Offset, usize) {
         match (self, <S as Shape>::Axis::DIRECTED) {
@@ -132,10 +133,9 @@ impl DtMarker for petgraph::Direction {
                 let da = <S as Shape>::Axis::from_direction(d.clone())
                     .backward()
                     .dir_to_index();
-                let o = s.to_offset_unchecked(target);
-                (o, da)
+                (target, da)
             }
-            _ => AxisDirMarker.get_raw_id(s, d, source, target, st),
+            _ => AxisDirMarker.get_raw_id::<S>(d, source, target, st),
         }
     }
     fn need_reverse(&self) -> bool {
@@ -202,36 +202,44 @@ where
 {
     type Item = EdgeReference<'a, C, E, D, A>;
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         while let Some(current_dir) = &self.current_direction {
             let d = current_dir.clone();
             
-            // Move to next direction for next iteration
+            // Move to next direction for next iteration.
+            // When `Dt::DIRECTED`, only the forward directions (index < `A::COUNT`) are iterated.
             self.current_direction = d.next_direction();
+            if Dt::DIRECTED {
+                if let Some(n) = &self.current_direction {
+                    if n.dir_to_index() >= A::COUNT {
+                        self.current_direction = None;
+                    }
+                }
+            }
 
-            // Try to move offset directly without coordinate conversion
+            // Move offset directly; it is cheaper than moving coordinate for most shapes.
             if let Ok(target_offset) = self.graph.s.move_offset(self.offset, &d) {
-                // Get target coordinate only when needed
                 let target = self.graph.s.offset_to_coordinate(target_offset);
 
                 let st = d.dir_to_index();
                 let (nx, ne) = unsafe {
                     self.directed
-                        .get_raw_id(&self.graph.s, &d, self.offset, target, st)
+                        .get_raw_id::<S>(&d, self.offset, self.graph.s.to_offset_unchecked(target), st)
                 };
-                debug_assert_eq!(A::from_direction(d.clone()).to_index(), ne);
-
                 let e = unsafe { self.graph.edge_weight_unchecked_raw((nx, ne)) };
-                let (source_id, target_id) = if self.directed.need_reverse() {
-                    (target, self.node)
+                // `direction` is always from `source_id` to `target_id`.
+                let (source_id, target_id, direction) = if self.directed.need_reverse() {
+                    (target, self.node, A::reverse_direction(&d))
                 } else {
-                    (self.node, target)
+                    (self.node, target, d)
                 };
+                debug_assert_eq!(A::from_direction(direction.clone()).to_index(), ne);
                 return Some(EdgeReference {
                     source_id,
                     target_id,
                     edge_weight: e,
-                    direction: d,
+                    direction,
                     axis: PhantomData,
                 });
             }
@@ -337,14 +345,8 @@ where
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        let remaining_nodes = if self.current_offset.horizontal < self.g.s.horizontal() {
-            let remaining_in_current_row = self.g.s.vertical() - self.current_offset.vertical;
-            let remaining_rows = self.g.s.horizontal() - self.current_offset.horizontal - 1;
-            remaining_in_current_row + remaining_rows * self.g.s.vertical()
-        } else {
-            0
-        };
-        let max_len = remaining_nodes * S::Axis::UNDIRECTED_COUNT
+        let remaining_nodes = remaining_nodes(&self.g.s, self.current_offset);
+        let max_len = remaining_nodes * S::Axis::COUNT
             + self
                 .e
                 .as_ref()
@@ -377,7 +379,7 @@ where
         EdgeReferences {
             g: self,
             e: None,
-            current_offset: shapes::Offset::new(0, 0),
+            current_offset: shapes::Offset::new(start_horizontal(&self.s), 0),
         }
     }
 }

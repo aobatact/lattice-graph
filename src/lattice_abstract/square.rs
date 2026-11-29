@@ -438,13 +438,6 @@ impl Axis for DirectedSquareAxis {
         dir
     }
 
-    #[inline]
-    fn is_forward_direction(dir: &Self::Direction) -> bool {
-        match dir {
-            DirectedSquareAxis::X | DirectedSquareAxis::Y => true,
-            DirectedSquareAxis::RX | DirectedSquareAxis::RY => false,
-        }
-    }
 }
 
 impl Shape for SquareShape<petgraph::Directed> {

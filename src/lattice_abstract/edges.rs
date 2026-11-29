@@ -168,7 +168,8 @@ where
             graph: g,
             node: a,
             current_direction,
-            offset: offset.unwrap_or_else(|_| unsafe { unreachable_debug_checked() }),
+            // The offset is never read when `current_direction` is `None`.
+            offset: offset.unwrap_or_default(),
             directed: d,
         }
     }

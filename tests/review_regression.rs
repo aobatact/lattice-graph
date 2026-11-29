@@ -1,0 +1,115 @@
+//! Regression tests for out-of-graph coordinates and shape consistency.
+
+use lattice_graph::hex::axial_based;
+use lattice_graph::hex::offset_based;
+use lattice_graph::hex::shapes::*;
+use lattice_graph::lattice_abstract::square::*;
+use petgraph::data::DataMap;
+use petgraph::visit::*;
+
+#[test]
+fn edges_of_out_of_graph_node_is_empty() {
+    let g = UndirectedSquareGraph::<u8, u8>::new(SquareShape::new(3, 3));
+    assert_eq!(g.edges((5, 5).into()).count(), 0);
+    assert_eq!(g.edges_directed((5, 5).into(), petgraph::Incoming).count(), 0);
+    let g = DirectedSquareGraph::<u8, u8>::new(SquareShape::new(3, 3));
+    assert_eq!(g.edges((5, 5).into()).count(), 0);
+}
+
+#[test]
+fn neighbors_of_out_of_graph_node_is_empty() {
+    let g = UndirectedSquareGraph::<(), ()>::new(SquareShape::new(3, 3));
+    // (3, 0) is just outside, and (2, 0) is inside.
+    assert_eq!(g.neighbors((3, 0).into()).count(), 0);
+    assert_eq!(g.edges((3, 0).into()).count(), 0);
+    let g = axial_based::HexGraphConst::<(), (), OddR, 3, 3>::new_s();
+    assert_eq!(g.neighbors(axial_based::HexAxial::new(-5, 1)).count(), 0);
+}
+
+#[test]
+fn is_adjacent_requires_both_nodes_in_graph() {
+    let g = UndirectedSquareGraph::<(), ()>::new(SquareShape::new(3, 3));
+    assert!(!g.is_adjacent(&(), (10, 10).into(), (10, 11).into()));
+    assert!(!g.is_adjacent(&(), (2, 0).into(), (3, 0).into()));
+    assert!(!g.is_adjacent(&(), (3, 0).into(), (2, 0).into()));
+    assert!(g.is_adjacent(&(), (1, 0).into(), (2, 0).into()));
+
+    let g = DirectedSquareGraph::<(), ()>::new(SquareShape::new(3, 3));
+    assert!(!g.is_adjacent(&(), (10, 10).into(), (10, 11).into()));
+    assert!(g.is_adjacent(&(), (1, 0).into(), (2, 0).into()));
+}
+
+#[test]
+fn neighbors_directed_matches_edges_directed() {
+    let g = DirectedSquareGraph::<(), ()>::new(SquareShape::new(3, 4));
+    for n in g.node_identifiers() {
+        for d in [petgraph::Outgoing, petgraph::Incoming] {
+            let mut by_neighbors: Vec<_> = g.neighbors_directed(n, d).collect();
+            let mut by_edges: Vec<_> = g
+                .edges_directed(n, d)
+                .map(|e| if d == petgraph::Outgoing { e.target() } else { e.source() })
+                .collect();
+            by_neighbors.sort();
+            by_edges.sort();
+            assert_eq!(by_neighbors, by_edges, "{:?} {:?}", n, d);
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "even `horizontal`")]
+fn axial_flat_top_loop_ew_rejects_odd_width() {
+    let _ = axial_based::HexGraphLoopEW::<(), (), OddQ>::new(axial_based::HexAxialShape::new(3, 3));
+}
+
+#[test]
+#[should_panic(expected = "even `horizontal`")]
+fn offset_flat_top_loop_ew_rejects_odd_width() {
+    let _ = offset_based::HexGraphLoopEW::<(), (), OddQ>::new(offset_based::HexOffsetShape::new(3, 3));
+}
+
+#[test]
+fn flat_top_loop_ew_even_width_is_symmetric() {
+    let g = axial_based::HexGraphLoopEW::<(), (), OddQ>::new(axial_based::HexAxialShape::new(4, 3));
+    for a in g.node_identifiers() {
+        for b in g.neighbors(a) {
+            assert!(g.neighbors(b).any(|c| c == a), "{:?} -> {:?}", a, b);
+        }
+    }
+}
+
+#[cfg(feature = "hex2d")]
+#[test]
+#[should_panic(expected = "doesn't fit")]
+fn hex2d_coordinate_overflow_panics() {
+    use lattice_graph::hex::hex2d::{HexGraph, HexShape};
+    let _ = HexGraph::<(), (), OddR, (), i8>::new(HexShape::new(200, 2));
+}
+
+#[test]
+fn edge_weight_out_of_graph_is_none() {
+    let g = UndirectedSquareGraph::<(), u8>::new_with(SquareShape::new(3, 3), |_| (), |_, _| 1);
+    assert!(g.edge_weight(((2, 0).into(), SquareAxis::X)).is_none());
+    assert!(g.edge_weight(((5, 5).into(), SquareAxis::X)).is_none());
+    assert_eq!(g.edge_weight(((1, 0).into(), SquareAxis::X)), Some(&1));
+}
+
+#[allow(deprecated)]
+#[test]
+fn square_graph_unvisit_returns_previous_state() {
+    use lattice_graph::SquareGraph;
+    let g = SquareGraph::<(), ()>::new(2, 2);
+    let mut m = g.visit_map();
+    let n = g.from_index(0);
+    assert!(!m.unvisit(n));
+    assert!(m.visit(n));
+    assert!(m.unvisit(n));
+    assert!(!m.is_visited(&n));
+}
+
+#[allow(deprecated)]
+#[test]
+#[should_panic(expected = "v must be non zero")]
+fn square_graph_rejects_zero_v() {
+    let _ = lattice_graph::SquareGraph::<(), ()>::new(1, 0);
+}

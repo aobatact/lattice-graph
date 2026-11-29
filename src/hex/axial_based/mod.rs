@@ -44,7 +44,9 @@ pub(crate) mod shapes;
 pub use super::shapes::*;
 pub use crate::lattice_abstract::shapes::*;
 use crate::lattice_abstract::LatticeGraph;
-pub use shapes::{ConstHexAxialShape, HexAxial, HexAxialShape};
+#[cfg(feature = "const-generic-wrap")]
+pub use shapes::ConstHexAxialShape;
+pub use shapes::{HexAxial, HexAxialShape};
 /// Coordinate for Hex Graph with axial coordinates.
 pub type Coord = HexAxial;
 ///Hex Graph with axial coordinates.

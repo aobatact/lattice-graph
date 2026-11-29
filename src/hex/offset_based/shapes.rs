@@ -271,7 +271,12 @@ fn move_coord_q(
     .ok_or(())
 }
 
-/// Flat-top hex looped in E-W direction. `horizontal` should be even to make a consistent hex lattice.
+/// Flat-top hex looped in E-W direction.
+///
+/// # Panics
+///
+/// Panics if `horizontal` is odd. An odd `horizontal` makes the adjacency asymmetric,
+/// and edge lookups would read uninitialized edge slots. This panics while building the graph.
 fn move_coord_q_lew(
     horizontal: usize,
     vertical: usize,
@@ -279,6 +284,10 @@ fn move_coord_q_lew(
     dir: AxisDQ,
     flag: usize,
 ) -> Result<HexOffset, ()> {
+    assert!(
+        horizontal & 1 == 0,
+        "flat-top hex graph looped in E-W direction needs an even `horizontal`"
+    );
     let o = coord.0;
     let (wx, o) = move_q(o, dir, o.horizontal() & 1 != flag, vertical).ok_or(())?;
     Ok(HexOffset(match wx {

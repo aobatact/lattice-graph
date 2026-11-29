@@ -6,7 +6,9 @@ It doesn't have a Even Offset coloumn/rows right now.
 mod shapes;
 use super::shapes::OddR;
 use crate::lattice_abstract::LatticeGraph;
-pub use shapes::{ConstDoubleCoordShape, DoubleCoord, DoubleCoordShape};
+#[cfg(feature = "const-generic-wrap")]
+pub use shapes::ConstDoubleCoordShape;
+pub use shapes::{DoubleCoord, DoubleCoordShape};
 ///Hex Graph with double coordinates.
 pub type HexGraph<N, E, B = OddR, L = (), H = usize, V = usize> =
     LatticeGraph<N, E, DoubleCoordShape<B, L, H, V>>;

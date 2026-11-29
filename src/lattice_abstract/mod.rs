@@ -1,7 +1,6 @@
 //! Module for Abstract 2D Lattice Graph. It is used inside by other lattice graph in other modules like [`hex`](`crate::hex`).
 //! Use it when you want to define your own lattice graph, or to use the concreate visit iterator structs for traits in [`visit`](`petgraph::visit`).
 
-use crate::unreachable_debug_checked;
 use fixedbitset::FixedBitSet;
 use ndarray::{Array2, Array3};
 use petgraph::{
@@ -321,10 +320,11 @@ impl<N, E, S: Shape> DataMap for LatticeGraph<N, E, S> {
         let offset = self.s.to_offset(id.0).ok()?;
         let ax = id.1.to_index();
 
-        if self.s.move_coord(id.0, id.1.forward()).is_err() {
+        // Must use the same check as the initialization of edges.
+        if !Self::has_edge_at(&self.s, offset, ax) {
             return None;
         }
-        // SAFETY : offset must be checked in `to_offset` and `move_coord`
+        // SAFETY : offset is checked in `to_offset`, and the edge slot is initialized when `has_edge_at` is true.
         unsafe {
             Some(
                 self.edges
@@ -346,7 +346,8 @@ impl<N, E, S: Shape> DataMapMut for LatticeGraph<N, E, S> {
     fn edge_weight_mut(&mut self, id: Self::EdgeId) -> Option<&mut Self::EdgeWeight> {
         let offset = self.s.to_offset(id.0).ok()?;
         let ax = id.1.to_index();
-        if self.s.move_coord(id.0, id.1.forward()).is_err() {
+        // Must use the same check as the initialization of edges.
+        if !Self::has_edge_at(&self.s, offset, ax) {
             return None;
         }
         unsafe {

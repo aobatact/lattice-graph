@@ -332,7 +332,12 @@ where
         let h = self.horizontal() as isize;
         if B::IS_FLAT_TOP {
             // Column is `r`. Wrap the column and recompute `q` from the row.
-            // `horizontal` should be even to make a consistent hex lattice.
+            // An odd `horizontal` makes the adjacency asymmetric, and edge lookups
+            // would read uninitialized edge slots. This panics while building the graph.
+            assert!(
+                h & 1 == 0,
+                "flat-top hex graph looped in E-W direction needs an even `horizontal`"
+            );
             let r = c.r();
             let y = c.q() + (r + off).div_euclid(2);
             if (y as usize) >= self.vertical() {

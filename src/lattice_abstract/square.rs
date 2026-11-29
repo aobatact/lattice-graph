@@ -398,7 +398,7 @@ impl Shape for SquareShape {
 
     #[inline(always)]
     fn is_neighbor(&self, a: SquareOffset, b: SquareOffset) -> bool {
-        is_neighbor(a, b)
+        range_check(self, a).is_ok() && range_check(self, b).is_ok() && is_neighbor(a, b)
     }
 
     #[inline(always)]
@@ -407,6 +407,8 @@ impl Shape for SquareShape {
         source: SquareOffset,
         target: SquareOffset,
     ) -> Option<DirectedSquareAxis> {
+        range_check(self, source).ok()?;
+        range_check(self, target).ok()?;
         get_direction(source, target)
     }
 }
@@ -548,7 +550,7 @@ impl Shape for SquareShape<petgraph::Directed> {
 
     #[inline(always)]
     fn is_neighbor(&self, a: Self::Coordinate, b: Self::Coordinate) -> bool {
-        is_neighbor(a, b)
+        range_check(self, a).is_ok() && range_check(self, b).is_ok() && is_neighbor(a, b)
     }
 
     #[inline(always)]
@@ -557,6 +559,8 @@ impl Shape for SquareShape<petgraph::Directed> {
         source: Self::Coordinate,
         target: Self::Coordinate,
     ) -> Option<DirectedSquareAxis> {
+        range_check(self, source).ok()?;
+        range_check(self, target).ok()?;
         get_direction(source, target)
     }
 }

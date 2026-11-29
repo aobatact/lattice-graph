@@ -191,6 +191,7 @@ where
         FE: FnMut(usize, usize, Axis) -> E,
     {
         assert!(h > 0, "h must be non zero");
+        assert!(v > 0, "v must be non zero");
 
         // Initialize nodes array
         let mut nodes_vec = Vec::with_capacity(h * v);
@@ -491,8 +492,11 @@ impl<Ix: IndexType> VisitMap<NodeIndex<Ix>> for VisMap {
     }
 
     fn unvisit(&mut self, a: NodeIndex<Ix>) -> bool {
-        self.v[a.horizontal.index()].set(a.vertical.index(), false);
-        true
+        // Returns whether the node was visited before this call.
+        let set = &mut self.v[a.horizontal.index()];
+        let was_visited = set.contains(a.vertical.index());
+        set.set(a.vertical.index(), false);
+        was_visited
     }
 }
 

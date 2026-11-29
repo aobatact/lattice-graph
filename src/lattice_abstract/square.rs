@@ -128,7 +128,7 @@ impl From<(usize, usize)> for SquareOffset {
 
 impl Coordinate for SquareOffset {}
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy)]
 /// Shape for Square Graph.
 pub struct SquareShape<E = Undirected> {
     h: usize,
@@ -147,6 +147,44 @@ impl<E> SquareShape<E> {
         }
     }
 }
+
+// Implemented manually because deriving them requires `E` (`Directed` / `Undirected`) to implement them.
+macro_rules! impl_shape_traits {
+    ($t:ident) => {
+        impl<E> Default for $t<E> {
+            fn default() -> Self {
+                Self::new(0, 0)
+            }
+        }
+        impl<E> PartialEq for $t<E> {
+            #[inline]
+            fn eq(&self, other: &Self) -> bool {
+                self.h == other.h && self.v == other.v
+            }
+        }
+        impl<E> Eq for $t<E> {}
+        impl<E> PartialOrd for $t<E> {
+            #[inline]
+            fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+                Some(self.cmp(other))
+            }
+        }
+        impl<E> Ord for $t<E> {
+            #[inline]
+            fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+                (self.h, self.v).cmp(&(other.h, other.v))
+            }
+        }
+        impl<E> core::hash::Hash for $t<E> {
+            fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+                self.h.hash(state);
+                self.v.hash(state);
+            }
+        }
+    };
+}
+impl_shape_traits!(SquareShape);
+impl_shape_traits!(SquareDiagonalShape);
 
 #[inline(always)]
 fn range_check<S: Shape>(s: S, coord: SquareOffset) -> Result<Offset, ()> {
@@ -711,7 +749,7 @@ impl Axis for DirectedSquareDiagonalAxis {
 }
 
 /// Shape for lattice graph with Square and Diagonal Edge.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy)]
 pub struct SquareDiagonalShape<E = Undirected> {
     h: usize,
     v: usize,

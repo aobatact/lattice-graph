@@ -5,6 +5,9 @@
 
 use crate::unreachable_debug_checked;
 
+mod check;
+pub use check::{check_shape, ShapeCheckError};
+
 /// Shape of the 2d lattice.
 /// It decides the behavior of the coordinate.
 ///
@@ -41,6 +44,8 @@ use crate::unreachable_debug_checked;
 ///
 /// [`validate`](`Shape::validate`) is called once when a graph is created. Use it to reject
 /// parameters (such as the size) for which these rules can't hold.
+///
+/// Use [`check_shape`] in the tests of your implementation to check these rules for some sizes.
 pub unsafe trait Shape: Clone {
     /// Axis of the lattice.
     type Axis: Axis;

@@ -10,9 +10,7 @@ This is for developing game, but it can be used for other purposes as well.
 Use [`const-generic-wrap`](`const_generic_wrap`) to make it possible to make some
 [`Shape`](`crate::lattice_abstract::shapes::Shape`) to be ZST.
 
-This needs const generics (rustc >= 1.51) to use.
-This is enabled by default, so if you want to use this crate with rustc < 1.51,
-set default-features as false.
+This is enabled by default. Set default-features as false if you don't need it.
 
 ## hex2d
 Use [`hex2d`](`hex2d`) as a

@@ -78,7 +78,7 @@ fn creation_comparison(c: &mut Criterion) {
                             let (x, y) = (coord.0.horizontal(), coord.0.vertical());
                             x * v + y
                         } as f32,
-                        |_, _| thread_rng().gen_range(1..=10),
+                        |_, _| rand::rng().random_range(1..=10),
                     )
                 })
             },
@@ -106,7 +106,7 @@ fn node_access_comparison(c: &mut Criterion) {
             let (x, y) = (coord.0.horizontal(), coord.0.vertical());
             x * v + y
         } as f32,
-        |_, _| thread_rng().gen_range(1..=10),
+        |_, _| rand::rng().random_range(1..=10),
     );
 
     let (petgraph, coord_to_node) = create_petgraph_square(h, v);
@@ -152,7 +152,7 @@ fn edge_access_comparison(c: &mut Criterion) {
             let (x, y) = (coord.0.horizontal(), coord.0.vertical());
             x * v + y
         } as f32,
-        |_, _| thread_rng().gen_range(1..=10),
+        |_, _| rand::rng().random_range(1..=10),
     );
 
     let (petgraph, coord_to_node) = create_petgraph_square(h, v);
@@ -206,7 +206,7 @@ fn neighbors_comparison(c: &mut Criterion) {
             let (x, y) = (coord.0.horizontal(), coord.0.vertical());
             x * v + y
         } as f32,
-        |_, _| thread_rng().gen_range(1..=10),
+        |_, _| rand::rng().random_range(1..=10),
     );
 
     let (petgraph, coord_to_node) = create_petgraph_square(h, v);
@@ -331,8 +331,8 @@ fn memory_access_comparison(c: &mut Criterion) {
         group.bench_function("lattice_10x10_random_access", |b| {
             b.iter(|| {
                 for _ in 0..100 {
-                    let x = thread_rng().gen_range(0..h);
-                    let y = thread_rng().gen_range(0..v);
+                    let x = rand::rng().random_range(0..h);
+                    let y = rand::rng().random_range(0..v);
                     let coord = SquareOffset::from((x, y));
                     black_box(lattice_graph.node_weight(coord));
                 }
@@ -342,8 +342,8 @@ fn memory_access_comparison(c: &mut Criterion) {
         group.bench_function("petgraph_10x10_random_access", |b| {
             b.iter(|| {
                 for _ in 0..100 {
-                    let x = thread_rng().gen_range(0..h);
-                    let y = thread_rng().gen_range(0..v);
+                    let x = rand::rng().random_range(0..h);
+                    let y = rand::rng().random_range(0..v);
                     let node_idx = coord_to_node[&(x, y)];
                     black_box(petgraph.node_weight(node_idx));
                 }
@@ -370,8 +370,8 @@ fn memory_access_comparison(c: &mut Criterion) {
         group.bench_function("lattice_500x500_random_access", |b| {
             b.iter(|| {
                 for _ in 0..100 {
-                    let x = thread_rng().gen_range(0..h);
-                    let y = thread_rng().gen_range(0..v);
+                    let x = rand::rng().random_range(0..h);
+                    let y = rand::rng().random_range(0..v);
                     let coord = SquareOffset::from((x, y));
                     black_box(lattice_graph.node_weight(coord));
                 }
@@ -381,8 +381,8 @@ fn memory_access_comparison(c: &mut Criterion) {
         group.bench_function("petgraph_500x500_random_access", |b| {
             b.iter(|| {
                 for _ in 0..100 {
-                    let x = thread_rng().gen_range(0..h);
-                    let y = thread_rng().gen_range(0..v);
+                    let x = rand::rng().random_range(0..h);
+                    let y = rand::rng().random_range(0..v);
                     let node_idx = coord_to_node[&(x, y)];
                     black_box(petgraph.node_weight(node_idx));
                 }

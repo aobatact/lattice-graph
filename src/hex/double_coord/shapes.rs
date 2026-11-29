@@ -70,6 +70,32 @@ impl DoubleCoordShapeBase for OddQ {
     }
 }
 
+impl DoubleCoordShapeBase for EvenR {
+    type Axis = AxisR;
+
+    fn move_coord(
+        coord: DoubleCoord,
+        dir: AxisDR,
+        h_max: usize,
+        v_max: usize,
+    ) -> Option<DoubleCoord> {
+        move_coord_r(coord, dir, h_max, v_max)
+    }
+}
+
+impl DoubleCoordShapeBase for EvenQ {
+    type Axis = AxisQ;
+
+    fn move_coord(
+        coord: DoubleCoord,
+        dir: AxisDQ,
+        h_max: usize,
+        v_max: usize,
+    ) -> Option<DoubleCoord> {
+        move_coord_q(coord, dir, h_max, v_max)
+    }
+}
+
 fn move_coord_r(
     coord: DoubleCoord,
     dir: AxisDR,
@@ -257,10 +283,22 @@ impl<T: DoubleCoordShapeBase, L, const H: usize, const V: usize> Default
     }
 }
 
+impl<B: DoubleCoordShapeBase, L, H, V, A> DoubleCoordShape<B, L, H, V, A> {
+    /// Parity of `h + v` of the valid coordinates.
+    /// The doubled coordinate starts from 0 in the rows (or columns) that are not shifted.
+    const PARITY: usize = B::IS_EVEN as usize;
+
+    /// Whether `h` and `v` of `coord` have the parity of the valid coordinates.
+    #[inline]
+    fn has_parity(coord: DoubleCoord) -> bool {
+        (coord.h ^ coord.v) & 1 == Self::PARITY
+    }
+}
+
 // SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
-unsafe impl<B, H, V> Shape for DoubleCoordShape<B, (), H, V, AxisR>
+unsafe impl<B, H, V> Shape for DoubleCoordShape<B, (), H, V, B::Axis>
 where
-    B: DoubleCoordShapeBase<Axis = AxisR>,
+    B: DoubleCoordShapeBase,
     H: Clone + Into<usize>,
     V: Clone + Into<usize>,
 {
@@ -281,27 +319,34 @@ where
     }
 
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError> {
-        let h = coord.h / 2;
-        let v = coord.v;
-        // `h` and `v` of a valid coordinate have the same parity.
-        // Without this check, `(1, 0)` and `(0, 0)` would be the same node.
-        if (coord.h ^ coord.v) & 1 == 0 && h < self.horizontal() && v < self.vertical() {
-            Ok(Offset::new(h, v))
+        // Without the parity check, `(1, 0)` and `(0, 0)` would be the same node.
+        if !Self::has_parity(coord) {
+            return Err(());
+        }
+        // SAFETY: `to_offset_unchecked` only divides the doubled axis.
+        let offset = unsafe { self.to_offset_unchecked(coord) };
+        if offset.horizontal < self.horizontal() && offset.vertical < self.vertical() {
+            Ok(offset)
         } else {
             Err(())
         }
     }
 
     unsafe fn to_offset_unchecked(&self, coord: Self::Coordinate) -> Offset {
-        let h = coord.h / 2;
-        let v = coord.v;
-        Offset::new(h, v)
+        if B::IS_FLAT_TOP {
+            Offset::new(coord.h, coord.v / 2)
+        } else {
+            Offset::new(coord.h / 2, coord.v)
+        }
     }
 
     fn offset_to_coordinate(&self, offset: Offset) -> Self::Coordinate {
-        let v = offset.vertical;
-        let h = offset.horizontal * 2 + (v & 1);
-        DoubleCoord::new(h, v)
+        let (h, v) = (offset.horizontal, offset.vertical);
+        if B::IS_FLAT_TOP {
+            DoubleCoord::new(h, v * 2 + ((h & 1) ^ Self::PARITY))
+        } else {
+            DoubleCoord::new(h * 2 + ((v & 1) ^ Self::PARITY), v)
+        }
     }
 
     fn move_coord(
@@ -316,17 +361,10 @@ where
         if self.to_offset(a).is_err() || self.to_offset(b).is_err() {
             return false;
         }
-        let dif_v = a.v.abs_diff(b.v);
-        if dif_v > 1 {
-            return false;
-        }
-        let dif_h = a.h.abs_diff(b.h);
-        // safety : 0 <= dif_v < 2 so only (2, 0) and (1, 1) is true. (not (0, 2))
-        dif_h + dif_v == 2
-        // match (dif_h, dif_v) {
-        //     (2, 0) | (1, 1) => true,
-        //     (_, 0) | (_, 1) => false,
-        //     (_, _) => unsafe { crate::unreachable_debug_checked() },
-        // }
+        // The neighbors are at (2, 0) and (1, 1) for pointy-top hexes,
+        // and at (0, 2) and (1, 1) for flat-top hexes.
+        let (dif_h, dif_v) = (a.h.abs_diff(b.h), a.v.abs_diff(b.v));
+        let dif_single = if B::IS_FLAT_TOP { dif_h } else { dif_v };
+        dif_single <= 1 && dif_h + dif_v == 2
     }
 }

@@ -116,7 +116,7 @@ impl<'a, N, E, S: Shape> IntoNodeReferences for &'a LatticeGraph<N, E, S> {
 
     fn node_references(self) -> Self::NodeReferences {
         // SAFETY: the node storage is always in standard layout.
-        let nodes = unsafe { self.nodes.as_slice().unwrap_unchecked() };
+        let nodes = &*self.nodes;
         NodeReferences {
             s: &self.s,
             nodes: nodes.iter(),

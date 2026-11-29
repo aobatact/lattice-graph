@@ -28,8 +28,12 @@
 - Other deprecated items are removed:
   `SquareGraphAbstractx` (use `UndirectedSquareGraph`), `Shape::horizontal_edge_size` / `vertical_edge_size`,
   `lattice_abstract::shapes::Direction<T>`, `hex::shapes::LEW` (use `LoopEW`).
-- Dependencies: ndarray 0.15 → 0.17 (`Array2`, `ArrayView2` and `ArrayViewMut2` are re-exported from the crate root),
-  const-generic-wrap 0.3 → 1.0 (`WrapUSIZE` appears in the `Const*` type aliases), petgraph 0.8.3, fixedbitset 0.5.7, hex2d 1.1.
+- The ndarray dependency is removed, and so are its re-exports from the crate root
+  (`Array2`, `ArrayView2`, `ArrayViewMut2`).
+  `LatticeGraph` stores the weights in its own row-major storage.
+  The hidden `LatticeGraph::new_raw` takes row-major `Vec`s instead of ndarray arrays,
+  and is now a safe function that panics on a length mismatch.
+- Dependencies: const-generic-wrap 0.3 → 1.0 (`WrapUSIZE` appears in the `Const*` type aliases), petgraph 0.8.3, fixedbitset 0.5.7, hex2d 1.1.
 - MSRV is Rust 1.81. The crate uses the 2021 edition.
 - These inputs used to be undefined behavior in release builds and now panic:
   a `hex2d::Coordinate` value that doesn't fit in its integer type,

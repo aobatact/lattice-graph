@@ -41,6 +41,24 @@ jobs:
       - run: cargo doc --no-deps
       - run: cargo bench --no-run
 
+  miri:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flags:
+          - ""
+          - -Zmiri-tree-borrows
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+      - run: cargo miri test
+        env:
+          MIRIFLAGS: ${{ matrix.flags }}
+          RUSTFLAGS: ""
+
   msrv:
     runs-on: ubuntu-latest
     steps:

@@ -85,6 +85,18 @@ where
     let factor = if S::Axis::DIRECTED { 1 } else { 2 };
     assert_eq!(er.len() * factor, edge_ends, "{}: edge_references", ctx);
     assert_eq!(g.edge_count(), er.len(), "{}: edge_count", ctx);
+    // edge indices: unique, below the bound, and round-trip
+    let mut seen = vec![false; g.edge_bound()];
+    for e in &er {
+        let i = EdgeIndexable::to_index(&g, e.id());
+        assert!(!std::mem::replace(&mut seen[i], true), "{}: duplicated edge index {}", ctx, i);
+        assert!(EdgeIndexable::from_index(&g, i) == e.id(), "{}: edge index {}", ctx, i);
+    }
+    for (i, &has_edge) in seen.iter().enumerate() {
+        let id = EdgeIndexable::from_index(&g, i);
+        assert_eq!(EdgeIndexable::to_index(&g, id), i, "{}", ctx);
+        assert_eq!(g.edge_weight(id).is_some(), has_edge, "{}: edge slot {}", ctx, i);
+    }
     let (lo, hi) = g.edge_references().size_hint();
     assert!(lo <= er.len() && hi.map_or(true, |h| er.len() <= h), "{}", ctx);
     for e in &er {

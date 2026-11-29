@@ -4,7 +4,13 @@
 
 ### Added
 
-- `LatticeGraph` implements `petgraph::visit::EdgeCount`.
+- `LatticeGraph` implements `petgraph::visit::EdgeCount` and `EdgeIndexable`.
+  The edge indices are not compact: `edge_bound()` can be larger than `edge_count()`.
+  With both `NodeIndexable` and `EdgeIndexable` in scope (e.g. `use petgraph::visit::*`),
+  `graph.to_index(..)` and `graph.from_index(..)` are ambiguous;
+  call them as `NodeIndexable::to_index(&graph, ..)` instead.
+  `petgraph::algo::ford_fulkerson` works with `LatticeGraph` now.
+  `dinics` of petgraph 0.8.3 panics on it, because it sizes its buffer by `edge_count()` (fixed in petgraph#1034, not released yet).
 - `hex::double_coord` supports `EvenR`, `OddQ` and `EvenQ` in addition to `OddR`.
   The coordinate is doubled horizontally for the R shapes and vertically for the Q shapes.
   For the even shapes, the valid coordinates are the ones where `h + v` is odd.

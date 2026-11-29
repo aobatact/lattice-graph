@@ -4,7 +4,7 @@
 use fixedbitset::FixedBitSet;
 use petgraph::{
     data::{DataMap, DataMapMut},
-    visit::{Data, EdgeCount, GraphBase, GraphProp, NodeCount, VisitMap, Visitable},
+    visit::{Data, EdgeCount, EdgeIndexable, GraphBase, GraphProp, NodeCount, VisitMap, Visitable},
     EdgeType,
 };
 use std::{marker::PhantomData, mem::MaybeUninit};
@@ -542,6 +542,43 @@ impl<N, E, S: Shape> EdgeCount for LatticeGraph<N, E, S> {
                     .count()
             })
             .sum()
+    }
+}
+
+/// The index of an edge is its slot in the edge storage: `node * Axis::COUNT + axis`,
+/// where `node` is the row-major index of the node that holds the edge.
+///
+/// The indices are not compact. Slots at the border of a shape hold no edge but still have
+/// an index, so [`edge_bound`](EdgeIndexable::edge_bound) can be larger than
+/// [`edge_count`](EdgeCount::edge_count), and [`from_index`](EdgeIndexable::from_index)
+/// of such a slot returns an id without an edge ([`edge_weight`](DataMap::edge_weight) returns `None`).
+impl<N, E, S: Shape> EdgeIndexable for LatticeGraph<N, E, S> {
+    #[inline]
+    fn edge_bound(&self) -> usize {
+        self.edges.len()
+    }
+
+    /// # Panics
+    ///
+    /// Panics if the node of the edge is outside of the graph.
+    #[inline]
+    fn to_index(&self, (node, axis): Self::EdgeId) -> usize {
+        let offset = self
+            .s
+            .to_offset(node)
+            .unwrap_or_else(|_| panic!("the node of the edge is outside of the graph"));
+        Self::edge_index(&self.s, offset, axis.to_index())
+    }
+
+    /// # Panics
+    ///
+    /// Panics if `i` is not less than [`edge_bound`](EdgeIndexable::edge_bound).
+    #[inline]
+    fn from_index(&self, i: usize) -> Self::EdgeId {
+        assert!(i < self.edges.len(), "edge index {} is out of bounds", i);
+        let (offset, axis) = Self::edge_slot(&self.s, i);
+        let axis = <S::Axis as Axis>::from_index(axis).expect("axis index is less than `Axis::COUNT`");
+        (self.s.offset_to_coordinate(offset), axis)
     }
 }
 

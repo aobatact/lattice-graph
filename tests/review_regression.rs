@@ -22,7 +22,7 @@ fn neighbors_of_out_of_graph_node_is_empty() {
     // (3, 0) is just outside, and (2, 0) is inside.
     assert_eq!(g.neighbors((3, 0).into()).count(), 0);
     assert_eq!(g.edges((3, 0).into()).count(), 0);
-    let g = axial_based::HexGraphConst::<(), (), OddR, 3, 3>::new_s();
+    let g = axial_based::HexGraph::<(), (), OddR>::new(axial_based::HexAxialShape::new(3, 3));
     assert_eq!(g.neighbors(axial_based::HexAxial::new(-5, 1)).count(), 0);
 }
 

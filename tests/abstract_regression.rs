@@ -19,7 +19,7 @@ fn edge_references_count_directed_square() {
 
 #[test]
 fn edge_references_count_hex() {
-    let g = HexGraphConst::<(), (), OddR, 5, 5>::new_s();
+    let g = HexGraph::<(), (), OddR>::new(HexAxialShape::new(5, 5));
     let by_nodes: usize = g.node_identifiers().map(|n| g.edges(n).count()).sum();
     assert_eq!(g.edge_references().count() * 2, by_nodes);
 }

@@ -184,7 +184,7 @@ impl<N, E, S: Shape> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
     # use lattice_graph::hex::axial_based::*;
     # use core::mem::MaybeUninit;
     # use petgraph::data::*;
-    let mut hex = unsafe { HexGraphConst::<f32, (), OddR, 5, 5>::new_uninit_s() };
+    let mut hex = unsafe { HexGraph::<f32, (), OddR>::new_uninit(HexAxialShape::new(5, 5)) };
     for i in 0..5{
         for j in 0..5{
             let offset = Offset::new(i, j);

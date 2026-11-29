@@ -299,6 +299,12 @@ where
         self.v.clone().into()
     }
 
+    fn validate(&self) {
+        if B::IS_FLAT_TOP {
+            crate::hex::shapes::validate_flat_top_loop_ew(self.horizontal());
+        }
+    }
+
     #[inline]
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError> {
         self.convert::<()>().to_offset(coord)
@@ -332,12 +338,8 @@ where
         let h = self.horizontal() as isize;
         if B::IS_FLAT_TOP {
             // Column is `r`. Wrap the column and recompute `q` from the row.
-            // An odd `horizontal` makes the adjacency asymmetric, and edge lookups
-            // would read uninitialized edge slots. This panics while building the graph.
-            assert!(
-                h & 1 == 0,
-                "flat-top hex graph looped in E-W direction needs an even `horizontal`"
-            );
+            // Checked in `validate`.
+            debug_assert!(h & 1 == 0);
             let r = c.r();
             let y = c.q() + (r + off).div_euclid(2);
             if (y as usize) >= self.vertical() {

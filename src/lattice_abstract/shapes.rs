@@ -42,6 +42,16 @@ pub trait Shape: Clone {
     fn node_count(&self) -> usize {
         self.horizontal() * self.vertical()
     }
+    /// Check the parameters of the shape, such as its size.
+    /// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) calls this once when it is created,
+    /// so a shape that can't satisfy the rules in [Consistency](`Shape#consistency`) should panic here.
+    /// The default implementation does nothing.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the shape can't build a consistent lattice.
+    #[inline]
+    fn validate(&self) {}
     /// Convert coordinate to `Offset`.
     fn to_offset(&self, coord: Self::Coordinate) -> Result<Offset, Self::OffsetConvertError>;
     /// Convert coordinate to Offset without a check.
@@ -184,6 +194,10 @@ impl<S: Shape> Shape for &S {
 
     fn vertical(&self) -> usize {
         (*self).vertical()
+    }
+
+    fn validate(&self) {
+        (*self).validate()
     }
 
     fn move_coord(

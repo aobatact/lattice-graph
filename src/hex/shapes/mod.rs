@@ -327,6 +327,18 @@ pub trait LoopMarker {}
 /// No loop marker.
 impl LoopMarker for () {}
 
+/// Checks the width of a flat-top hex graph looped in E-W direction.
+/// An odd `horizontal` makes the adjacency asymmetric, and edge lookups
+/// would read uninitialized edge slots.
+#[inline]
+pub(crate) fn validate_flat_top_loop_ew(horizontal: usize) {
+    assert!(
+        horizontal & 1 == 0,
+        "flat-top hex graph looped in E-W direction needs an even `horizontal`, but got {}",
+        horizontal
+    );
+}
+
 ///Marker for E-W direction Loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum LoopEW {}

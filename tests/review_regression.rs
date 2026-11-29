@@ -113,3 +113,21 @@ fn square_graph_unvisit_returns_previous_state() {
 fn square_graph_rejects_zero_v() {
     let _ = lattice_graph::SquareGraph::<(), ()>::new(1, 0);
 }
+
+#[test]
+#[should_panic(expected = "even `horizontal`")]
+fn new_uninit_validates_shape() {
+    let _ = unsafe {
+        axial_based::HexGraphLoopEW::<(), (), EvenQ>::new_uninit(axial_based::HexAxialShape::new(5, 2))
+    };
+}
+
+#[test]
+fn validate_accepts_valid_loop_ew_shapes() {
+    use lattice_graph::lattice_abstract::shapes::Shape;
+    axial_based::HexAxialShape::<OddQ, LoopEW>::new(4, 3).validate();
+    offset_based::HexOffsetShape::<EvenQ, LoopEW>::new(4, 3).validate();
+    // Point-top graphs have no restriction on the width.
+    axial_based::HexAxialShape::<OddR, LoopEW>::new(3, 3).validate();
+    offset_based::HexOffsetShape::<OddR, LoopEW>::new(3, 3).validate();
+}

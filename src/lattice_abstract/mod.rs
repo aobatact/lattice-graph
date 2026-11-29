@@ -42,6 +42,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     /// `edges` must have the shape `(s.horizontal(), s.vertical(), S::Axis::COUNT)`.
     #[doc(hidden)]
     pub unsafe fn new_raw(nodes: Array2<N>, edges: Array3<E>, s: S) -> Self {
+        s.validate();
         let dim = (s.horizontal(), s.vertical(), S::Axis::COUNT);
         assert_eq!(nodes.dim(), (dim.0, dim.1));
         assert_eq!(edges.dim(), dim);
@@ -91,6 +92,7 @@ impl<N, E, S: Shape> LatticeGraph<N, E, S> {
     /// all nodes and edges before calling `assume_init`, or use the graph only with
     /// MaybeUninit-safe operations.
     pub unsafe fn new_uninit(s: S) -> LatticeGraph<MaybeUninit<N>, MaybeUninit<E>, S> {
+        s.validate();
         let nodes = Array2::uninit((s.horizontal(), s.vertical()));
         let ac = S::Axis::COUNT;
         let edges = Array3::<MaybeUninit<E>>::uninit((s.horizontal(), s.vertical(), ac));

@@ -12,6 +12,31 @@ fn dirs<S: Shape>() -> impl Iterator<Item = <S::Axis as Axis>::Direction> {
     (0..S::Axis::UNDIRECTED_COUNT).map(|i| <S::Axis as Axis>::Direction::dir_from_index(i).unwrap())
 }
 
+/// The index rules of `Axis` and its `Direction` required by the safety section of `Shape`.
+fn check_axis<S: Shape>() {
+    let count = S::Axis::COUNT;
+    for i in 0..count {
+        let a = S::Axis::from_index(i).expect("from_index in 0..COUNT");
+        assert_eq!(a.to_index(), i);
+        if !S::Axis::DIRECTED {
+            assert_eq!(a.forward().dir_to_index(), i);
+            assert_eq!(a.backward().dir_to_index(), i + count);
+            assert!(S::Axis::is_forward_direction(&a.forward()));
+            assert!(!S::Axis::is_forward_direction(&a.backward()));
+            assert!(S::Axis::from_direction(a.backward()) == a);
+        }
+        assert!(S::Axis::from_direction(a.forward()) == a);
+    }
+    assert!(S::Axis::from_index(count).is_none());
+    let dcount = S::Axis::UNDIRECTED_COUNT;
+    for i in 0..dcount {
+        let d = <S::Axis as Axis>::Direction::dir_from_index(i).expect("dir_from_index in 0..UNDIRECTED_COUNT");
+        assert_eq!(d.dir_to_index(), i);
+        assert!(S::Axis::from_direction(d).to_index() < count);
+    }
+    assert!(<S::Axis as Axis>::Direction::dir_from_index(dcount).is_none());
+}
+
 fn check<S>(s: S)
 where
     S: Shape + Debug + PartialEq,
@@ -19,6 +44,7 @@ where
     <S::Axis as Axis>::Direction: Copy,
 {
     let ctx = format!("{:?}", s);
+    check_axis::<S>();
     // coordinate <-> offset <-> index
     let g = LatticeGraph::<S::Coordinate, String, S>::new_with(
         s.clone(),

@@ -341,7 +341,8 @@ impl<T, L, const H: usize, const V: usize> Default for ConstHexOffsetShape<T, L,
     }
 }
 
-impl<B, H, V> Shape for HexOffsetShape<B, (), H, V>
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl<B, H, V> Shape for HexOffsetShape<B, (), H, V>
 where
     B: HexOffsetShapeBase,
     H: Into<usize> + Copy,
@@ -404,7 +405,8 @@ where
     }
 }
 
-impl<B, H, V> Shape for HexOffsetShape<B, LoopEW, H, V>
+// SAFETY: upholds the rules in `Shape`'s safety section. They are checked by `tests/shape_invariants.rs`.
+unsafe impl<B, H, V> Shape for HexOffsetShape<B, LoopEW, H, V>
 where
     B: HexOffsetShapeBaseLoopEW,
     H: Into<usize> + Copy,

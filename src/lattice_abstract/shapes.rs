@@ -8,20 +8,40 @@ use crate::unreachable_debug_checked;
 /// Shape of the 2d lattice.
 /// It decides the behavior of the coordinate.
 ///
-/// # Consistency
+/// # Safety
 ///
-/// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) relies on the methods of this trait
-/// agreeing with each other. An implementation must keep the following:
+/// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) indexes its storage without bounds checks
+/// and reads edge weights that it assumes are initialized, based on what this trait returns.
+/// An implementation must guarantee all of the following. Breaking any of them is undefined behavior.
 ///
-/// * [`to_offset`](`Shape::to_offset`) returns `Ok` only for offsets inside
-///   `horizontal() x vertical()`, and [`offset_to_coordinate`](`Shape::offset_to_coordinate`) is its inverse.
-/// * [`move_offset`](`Shape::move_offset`) agrees with [`move_coord`](`Shape::move_coord`),
-///   and returns only offsets inside the shape.
-/// * Moves are symmetric: if moving `a` in a direction gives `b`,
-///   moving `b` in the reversed direction gives `a`.
+/// * **Size:** [`horizontal`](`Shape::horizontal`) and [`vertical`](`Shape::vertical`) always return
+///   the same values for a value of the shape and for its clones, and their product doesn't overflow.
+/// * **Offset range:** [`to_offset`](`Shape::to_offset`) and [`move_offset`](`Shape::move_offset`)
+///   return `Ok` only with an offset inside `horizontal() x vertical()`.
+///   For a valid input, [`to_offset_unchecked`](`Shape::to_offset_unchecked`) returns the same offset as `to_offset`.
+/// * **Moves:** [`move_offset`](`Shape::move_offset`) gives the same result as converting the offset
+///   with [`offset_to_coordinate`](`Shape::offset_to_coordinate`), moving with [`move_coord`](`Shape::move_coord`)
+///   and converting back, and is deterministic.
+/// * **Symmetry:** if `move_offset(a, d)` is `Ok(b)`, then `move_offset(b, Axis::reverse_direction(&d))` is `Ok(a)`.
+///   (The edge between them is stored only once, at the node from which the direction is forward.)
+/// * **Axis:** for [`Self::Axis`](`Shape::Axis`),
+///   [`from_index`](`Axis::from_index`) returns `Some` exactly for `0..COUNT` and
+///   [`to_index`](`Axis::to_index`) is its inverse;
+///   for its [`Direction`](`Axis::Direction`), [`dir_from_index`](`AxisDirection::dir_from_index`)
+///   returns `Some` exactly for `0..UNDIRECTED_COUNT` and [`dir_to_index`](`AxisDirection::dir_to_index`) is its inverse.
+///   When the axis is not [`DIRECTED`](`Axis::DIRECTED`), `axis.forward()` has the index `axis.to_index()`
+///   and `axis.backward()` has the index `axis.to_index() + COUNT`.
+///   [`from_direction`](`Axis::from_direction`) and [`is_forward_direction`](`Axis::is_forward_direction`)
+///   agree with `forward` and `backward`.
+/// * **Unchecked methods:** overridden `*_unchecked` methods behave as the checked ones
+///   whenever their safety preconditions hold.
 ///
-/// Breaking these can make the graph read uninitialized edge weights.
-pub trait Shape: Clone {
+/// For a correct (not only memory safe) graph, [`offset_to_coordinate`](`Shape::offset_to_coordinate`)
+/// should also be the inverse of [`to_offset`](`Shape::to_offset`).
+///
+/// [`validate`](`Shape::validate`) is called once when a graph is created. Use it to reject
+/// parameters (such as the size) for which these rules can't hold.
+pub unsafe trait Shape: Clone {
     /// Axis of the lattice.
     type Axis: Axis;
     /// Coordinate of the lattice graph.
@@ -44,7 +64,7 @@ pub trait Shape: Clone {
     }
     /// Check the parameters of the shape, such as its size.
     /// [`LatticeGraph`](`crate::lattice_abstract::LatticeGraph`) calls this once when it is created,
-    /// so a shape that can't satisfy the rules in [Consistency](`Shape#consistency`) should panic here.
+    /// so a shape that can't satisfy the rules in [Safety](`Shape#safety`) should panic here.
     /// The default implementation does nothing.
     ///
     /// # Panics
@@ -170,7 +190,8 @@ pub trait Shape: Clone {
     }
 }
 
-impl<S: Shape> Shape for &S {
+// SAFETY: every method forwards to `S`, which upholds the rules.
+unsafe impl<S: Shape> Shape for &S {
     type Axis = S::Axis;
     type Coordinate = S::Coordinate;
     type OffsetConvertError = S::OffsetConvertError;

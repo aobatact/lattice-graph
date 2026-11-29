@@ -5,6 +5,9 @@
 ### Added
 
 - `LatticeGraph` implements `petgraph::visit::EdgeCount`.
+- `hex::double_coord` supports `EvenR`, `OddQ` and `EvenQ` in addition to `OddR`.
+  The coordinate is doubled horizontally for the R shapes and vertically for the Q shapes.
+  For the even shapes, the valid coordinates are the ones where `h + v` is odd.
 
 ### Changed
 

@@ -1,6 +1,7 @@
 /*!
-Module for Hex Graph with axial coordinates.
-It doesn't have a Even Offset coloumn/rows right now.
+Module for Hex Graph with double coordinates.
+It supports [`OddR`], [`EvenR`](super::shapes::EvenR), [`OddQ`](super::shapes::OddQ) and [`EvenQ`](super::shapes::EvenQ).
+The coordinate is doubled horizontally for the R (pointy-top) shapes, and vertically for the Q (flat-top) shapes.
 */
 
 mod shapes;

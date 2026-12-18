@@ -102,7 +102,7 @@ mod tests {
     fn gen_oddr(hexgraph_oddr55: Hex5x5) {
         let graph = hexgraph_oddr55;
         for i in 0..graph.node_count() {
-            let x = graph.from_index(i);
+            let x = NodeIndexable::from_index(&graph, i);
             assert_eq!(Some(&x), graph.node_weight(x));
         }
         assert_eq!(0, mem::size_of_val(graph.shape()))
@@ -111,7 +111,7 @@ mod tests {
     fn gen_evenq(hexgraph_evenq55: Hex5x5EQ) {
         let graph = hexgraph_evenq55;
         for i in 0..graph.node_count() {
-            let x = graph.from_index(i);
+            let x = NodeIndexable::from_index(&graph, i);
             assert_eq!(Some(&x), graph.node_weight(x));
         }
         assert_eq!(0, mem::size_of_val(graph.shape()))

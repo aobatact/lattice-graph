@@ -955,9 +955,9 @@ mod tests {
         );
         let mut count = 0;
         for (i, x) in sq.node_identifiers().enumerate() {
-            let x2 = sq.to_index(x);
+            let x2 = NodeIndexable::to_index(&sq, x);
             assert_eq!(x2, i);
-            let x3 = sq.from_index(x2);
+            let x3 = NodeIndexable::from_index(&sq, x2);
             assert_eq!(x, x3);
             count += 1;
         }
